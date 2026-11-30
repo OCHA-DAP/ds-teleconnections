@@ -38,7 +38,7 @@ Definitions used throughout:
 - Fiji gauges: GHCN-Daily, months with at most two missing days; November–April totals only when all six months pass.
 - Fiji 1997/98 section: `fj_1997.py` is separate from `synth.py`, so the section can be refreshed without rerunning the
   forecast analysis. Its rules (three fixed periods, at most two missing days per month, 1991–2020 base, vegetation
-  seasons to April 2021) are in the script's docstring. The declaration, the impact table and the summary bullet are
+  ranked among seasons ending by 2006, before FAO's series changes satellite) are in the script's docstring. The declaration, the impact table and the summary bullet are
   hand-written in `fiji_1997_text.html` with their sources linked; the build does not check them, so reread the sources
   on refresh. NOAA STAR's vegetation-health series for Fiji was not usable (its country average is not Fiji's: NDVI near
   0.03 and brightness temperature near 250 K in January).
