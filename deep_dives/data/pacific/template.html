@@ -242,6 +242,13 @@ table.heat td.u small { display: block; font-weight: 400; color: var(--muted); f
     <p class="caption">Bars: observed (ERA5), coloured by October Niño3.4. Dots: the November forecast, on its own scale (forecasts vary less). Hollow bar: observed rainfall that the past relation between forecasts and ERA5 gives for this forecast (90% range). Shaded: since CERF began (2006). Hover for return periods.</p>
   </div>
   <div class="panel">
+    <h3>November forecast against observed rainfall, one point per year</h3>
+    <div class="controls"><div class="seg" role="group" aria-label="Area" id="fvunits"></div></div>
+    <div id="fvo" class="scroll"></div>
+    <div class="legend"><span><b style="color:var(--dry)">1997</b>&nbsp;strong El Niño year</span><span><b>1990</b>&nbsp;other year</span><span><span class="legline"></span>past relation, 1982–2025</span><span><span class="legline dash"></span>2026 forecast</span><span><span class="sw" id="fvbandsw"></span>90% range it gives for 2026/27</span><span id="fvr"></span></div>
+    <p class="caption">November–April. Each year sits at its November forecast (across) and at the rainfall ERA5 then recorded (up), as % of their 1991–2020 averages; the label is the year of the forecast (1997 is the 1997/98 season). The dashed vertical line is this year's forecast, which has no observation yet. Forecasts are ensemble averages and vary less than observed rainfall. The <a href="https://ocha-dap.github.io/ds-seas5-skill/app/?ex=FJI#explorer">seas5-skill explorer</a> has the same chart for three-month seasons.</p>
+  </div>
+  <div class="panel">
     <h3>When El Niño changes rainfall</h3>
     <div class="scroll"><table class="heat" id="timing"></table></div>
     <p class="caption">Correlation between three-month ERA5 rainfall and Niño3.4 over the same months, 1982–2025. Brown: drier during El Niño. In Fiji, Tonga and Vanuatu the link is strongest from October to February.</p>
@@ -652,6 +659,50 @@ const DATA = __DATA__;
     drawHist();
   }
 
+  /* ---------- 5b. forecast against observed, years as the markers ---------- */
+  let fvU = "FJ";
+  function drawFvO() {
+    document.querySelectorAll("#fvunits button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === fvU)));
+    const host = document.getElementById("fvo"); host.innerHTML = "";
+    const u = U[fvU], Wd = 720, Ht = 520, m = { l: 56, r: 20, t: 16, b: 48 };
+    const P = []; u.years.forEach((y, i) => { if (y >= 1982 && y <= 2025 && u.fc[i] != null && u.obs[i] != null) P.push({ y, f: u.fc[i], o: u.obs[i], fr: u.fc_rank[i], or: u.obs_rank[i] }); });
+    const f26 = u.fc[u.years.indexOf(2026)], q = u.obs_equiv, nF = nOf(u.fc), nO = nOf(u.obs);
+    const lo10 = v => Math.floor(v / 10) * 10, hi10 = v => Math.ceil(v / 10) * 10;
+    const x0 = lo10(Math.min(f26, ...P.map(p => p.f)) - 3), x1 = hi10(Math.max(f26, ...P.map(p => p.f)) + 3);
+    const y0 = Math.max(0, lo10(Math.min(q.lo, ...P.map(p => p.o)) - 3)), y1 = hi10(Math.max(q.hi, ...P.map(p => p.o)) + 3);
+    const sx = v => m.l + (v - x0) / (x1 - x0) * (Wd - m.l - m.r), sy = v => m.t + (y1 - v) / (y1 - y0) * (Ht - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${Wd} ${Ht}`, width: "100%", role: "img", "aria-label": `${SHORT[fvU]}: November forecast against observed November–April rainfall, one point per year` }, host);
+    svg.style.maxWidth = Wd + "px"; svg.style.minWidth = "460px";
+    const step = v => v > 120 ? 20 : 10;
+    for (let v = x0; v <= x1; v += step(x1 - x0)) { el("line", { x1: sx(v), x2: sx(v), y1: m.t, y2: Ht - m.b, stroke: v === 100 ? css("--ink-2") : css("--rule") }, svg); const t = el("text", { x: sx(v), y: Ht - m.b + 16, "text-anchor": "middle", "font-size": 11, fill: css("--ink-2") }, svg); t.textContent = v + "%"; }
+    for (let v = y0; v <= y1; v += step(y1 - y0)) { el("line", { x1: m.l, x2: Wd - m.r, y1: sy(v), y2: sy(v), stroke: v === 100 ? css("--ink-2") : css("--rule") }, svg); const t = el("text", { x: m.l - 6, y: sy(v) + 4, "text-anchor": "end", "font-size": 11, fill: css("--ink-2") }, svg); t.textContent = v + "%"; }
+    const xl = el("text", { x: (m.l + Wd - m.r) / 2, y: Ht - 8, "text-anchor": "middle", "font-size": 12, fill: css("--ink-2") }, svg); xl.textContent = "November forecast (SEAS5), % of the average forecast";
+    const yl = el("text", { x: 14, y: (m.t + Ht - m.b) / 2, "text-anchor": "middle", "font-size": 12, fill: css("--ink-2"), transform: `rotate(-90 14 ${(m.t + Ht - m.b) / 2})` }, svg); yl.textContent = "Observed (ERA5), % of average";
+    /* past relation (observed on forecast, 1982-2025), extended to this year's forecast, with the 90% range it gives */
+    const f = fit(P.map(p => p.f), P.map(p => p.o)), xa = Math.min(...P.map(p => p.f)), xb = Math.max(...P.map(p => p.f));
+    el("line", { x1: sx(xa), x2: sx(xb), y1: sy(f.a + f.b * xa), y2: sy(f.a + f.b * xb), stroke: css("--ink"), "stroke-width": 1.5 }, svg);
+    if (f26 < xa || f26 > xb) { const e = f26 < xa ? xa : xb; el("line", { x1: sx(e), x2: sx(f26), y1: sy(f.a + f.b * e), y2: sy(f.a + f.b * f26), stroke: css("--ink"), "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg); }
+    el("line", { x1: sx(f26), x2: sx(f26), y1: m.t, y2: Ht - m.b, stroke: css("--ink"), "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+    const band = el("rect", { x: sx(f26) - 5, y: sy(q.hi), width: 10, height: sy(Math.max(q.lo, y0)) - sy(q.hi), rx: 2, fill: css("--dry"), "fill-opacity": 0.45, tabindex: 0 }, svg);
+    el("line", { x1: sx(f26) - 8, x2: sx(f26) + 8, y1: sy(q.exp), y2: sy(q.exp), stroke: css("--ink"), "stroke-width": 2 }, svg);
+    bindTip(band, `<b>2026/27</b><br>November forecast ${f26.toFixed(0)}% of the average forecast, ${rpYears(rpOf(u.tri.NA.rank, u.tri.NA.n))} among forecasts<br>The past relation gives about ${Math.round(q.exp)}% of average rainfall (90% range ${Math.round(q.lo)}–${Math.round(q.hi)}%)`);
+    const right = sx(f26) < (m.l + Wd - m.r) / 2;
+    const ct = el("text", { x: sx(f26) + (right ? 8 : -8), y: m.t + 12, "text-anchor": right ? "start" : "end", "font-size": 11.5, "font-weight": 700, fill: css("--ink"), "paint-order": "stroke", stroke: css("--surface"), "stroke-width": 3 }, svg); ct.textContent = `2026 forecast: ${f26.toFixed(0)}%`;
+    P.forEach(p => {
+      const strong = n34[p.y] != null && n34[p.y] >= 1.5, g = el("g", { tabindex: 0 }, svg);
+      el("circle", { cx: sx(p.f), cy: sy(p.o), r: 10, fill: "transparent" }, g);
+      const t = el("text", { x: sx(p.f), y: sy(p.o) + 4, "text-anchor": "middle", "font-size": strong ? 12.5 : 11, "font-weight": strong ? 700 : 400, fill: strong ? css("--dry") : css("--ink-2") }, g); t.textContent = p.y;
+      bindTip(g, `<b>${season(p.y)}</b><br>November forecast ${p.f.toFixed(0)}% of the average forecast, ${rpYears(rpOf(p.fr, nF))} among forecasts<br>Observed ${p.o.toFixed(0)}% of average (ERA5), ${rpYears(rpOf(p.or, nO))}` + (n34[p.y] != null ? `<br>October Niño3.4 ${n34[p.y] > 0 ? "+" : ""}${n34[p.y].toFixed(2)} °C` : ""));
+    });
+    document.getElementById("fvbandsw").style.background = css("--dry"); document.getElementById("fvbandsw").style.opacity = 0.45;
+    document.getElementById("fvr").innerHTML = `<b>r = ${u.tri.NA.skill.toFixed(2)} over ${P.length} years; 2026/27: about ${Math.round(q.exp)}% of average (${Math.round(q.lo)}–${Math.round(q.hi)}%)</b>`;
+  }
+  function setupFvO() {
+    const bu = document.getElementById("fvunits");
+    ["FJ", "TO", "VU", "SB_SE", "SB_C", "SB_NW"].forEach(k => { const b = document.createElement("button"); b.textContent = SHORT[k]; b.dataset.k = k; b.onclick = () => { fvU = k; drawFvO(); }; bu.appendChild(b); });
+    drawFvO();
+  }
+
   /* ---------- 6. timing ---------- */
   function drawTiming() {
     const t = document.getElementById("timing"), T = DATA.timing, order = T.order;
@@ -770,8 +821,8 @@ const DATA = __DATA__;
   }
   function drawFj() { drawFjRainTable(); drawFjRain(); drawFjVegTable(); drawFjVeg(); drawFjCane(); }
 
-  function drawAll() { drawHeat(); drawMap(); drawProv(); drawScatter(); drawHist(); drawTiming(); drawFj(); }
-  drawHeat(); setupMap(); drawProv(); setupScatter(); drawEnsTab(); setupHist(); drawTiming(); drawCerf(); setupFj();
+  function drawAll() { drawHeat(); drawMap(); drawProv(); drawScatter(); drawHist(); drawFvO(); drawTiming(); drawFj(); }
+  drawHeat(); setupMap(); drawProv(); setupScatter(); drawEnsTab(); setupHist(); setupFvO(); drawTiming(); drawCerf(); setupFj();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawAll);
 })();
 </script>

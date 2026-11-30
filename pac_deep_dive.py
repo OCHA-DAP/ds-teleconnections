@@ -389,6 +389,15 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
         problems.append("Fiji gauges: dry side no longer more El Niño-sensitive than wet side")
     if not (min(g["skill_gauge"] for g in dry_side) > 0.6 and max(g["skill_gauge"] for g in wet_side) < 0.4):
         problems.append("Fiji gauge skill split (dry side good, Nausori/Suva poor) no longer holds")
+    # forecast-against-observed chart: the line the page draws (observed on forecast, 1982-2025) must give the stored value
+    for u in ("FJ", "TO", "VU", "SB_SE", "SB_C", "SB_NW"):
+        pts = [(f, o) for y, f, o in zip(U[u]["years"], U[u]["fc"], U[u]["obs"]) if 1982 <= y <= 2025 and f is not None and o is not None]
+        mf, mo = sum(f for f, _ in pts) / len(pts), sum(o for _, o in pts) / len(pts)
+        slope = sum((f - mf) * (o - mo) for f, o in pts) / sum((f - mf) ** 2 for f, _ in pts)
+        if abs(mo + slope * (fc_at(u, 2026) - mf) - U[u]["obs_equiv"]["exp"]) > 0.3:
+            problems.append(f"{u}: the chart's fitted line no longer gives the stored observed value for the 2026 forecast")
+        if [y for y, v in zip(d["n34"]["years"], d["n34"]["oct"]) if 1982 <= y <= 2025 and v is not None and v >= 1.5] != [1982, 1997, 2015, 2023]:
+            problems.append("strong El Niño years changed (forecast-against-observed legend names 1997)")
     # Fiji 1997/98 (fiji_1997.json, from analysis/fj_1997.py)
     F = d["fj1997"]
     T["updated"] = UPDATED
