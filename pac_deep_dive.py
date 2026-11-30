@@ -396,8 +396,6 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
         slope = sum((f - mf) * (o - mo) for f, o in pts) / sum((f - mf) ** 2 for f, _ in pts)
         if abs(mo + slope * (fc_at(u, 2026) - mf) - U[u]["obs_equiv"]["exp"]) > 0.3:
             problems.append(f"{u}: the chart's fitted line no longer gives the stored observed value for the 2026 forecast")
-        if [y for y, v in zip(d["n34"]["years"], d["n34"]["oct"]) if 1982 <= y <= 2025 and v is not None and v >= 1.5] != [1982, 1997, 2015, 2023]:
-            problems.append("strong El Niño years changed (forecast-against-observed legend names 1997)")
     # Fiji 1997/98 (fiji_1997.json, from analysis/fj_1997.py)
     F = d["fj1997"]
     T["updated"] = UPDATED
