@@ -99,9 +99,9 @@ for sid, name, div in STATIONS:
     fetch(f"https://www.ncei.noaa.gov/data/ghcnm/v4/precipitation/access/{sid}.csv", path)
     d = pd.read_csv(path, header=None, skipinitialspace=True, dtype={5: str, 7: str, 8: str},
                     names=["id", "name", "lat", "lon", "elev", "ym", "v", "mflag", "qflag", "sflag", "sidx"])
-    ok = d.mflag.fillna("").str.strip().isin(["", "A", "B"]) & (d.qflag.fillna("").str.strip() == "")
-    d = d[ok]
-    mm = pd.Series(np.where(d.v < 0, 0.0, d.v / 10.0), index=pd.PeriodIndex(d.ym, freq="M").to_timestamp())  # trace = -1
+    d = d[d.qflag.fillna("").str.strip() == ""]
+    mm_all = pd.Series(np.where(d.v < 0, 0.0, d.v / 10.0), index=pd.PeriodIndex(d.ym, freq="M").to_timestamp())  # trace = -1
+    mm = mm_all[d.mflag.fillna("").str.strip().isin(["", "A", "B"]).values]
     g = {"id": sid, "name": name, "div": div, "lat": float(d.lat.iloc[0]), "lon": float(d.lon.iloc[0]), "win": {}}
     for k, (months, first, yr, _lbl) in WINDOWS.items():
         s = season_totals(mm, months, first)
@@ -112,11 +112,12 @@ for sid, name, div in STATIONS:
         g["win"][k] = {"y0": int(s.index.min()), "y1": int(s.index.max()), "n": len(s), "n_clim": len(clim),
                        "mm": round(float(s.loc[yr])), "pct": round(float(pct.loc[yr]), 1), "rank": int(rk.loc[yr]),
                        "years": [int(y) for y in s.index], "pcts": [round(float(v), 1) for v in pct.values],
-                       "ranks": [int(v) for v in rk.values]}
+                       "ranks": [int(v) for v in rk.values],
+                       "rank_unscreened": int(ranks_low(season_totals(mm_all, months, first)).loc[yr])}  # months with any number of missing days counted
     alt = season_totals(mm, WET + DRY, 11)  # November-October, the window tried first
     g["alt_NO"] = {"rank": int(ranks_low(alt).loc[1997]), "n": len(alt)}
     dry = season_totals(mm, DRY, 5)
-    g["mo_1987_drier"] = bool(1987 in dry.index and dry.loc[1987] < dry.loc[1998])
+    g["mo_1987_drier"] = bool(dry.loc[1987] < dry.loc[1998]) if 1987 in dry.index else None  # None: no complete May-October 1987
     gauges.append(g)
 
 # ---- vegetation: FAO ASIS division averages ----

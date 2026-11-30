@@ -417,14 +417,19 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
     if min(w["rank"] for w in east) < 3:
         problems.append("Fiji 1997/98: an Eastern Division gauge now ranks Sep-Aug among its two driest (caption says less dry)")
     rot = G97["Rotuma"]
-    T["fj97_rotuma_no"] = _dry(rot["alt_NO"]["rank"])
+    T["fj97_rotuma_no"] = {2: "second driest", 3: "third driest"}.get(rot["alt_NO"]["rank"], _dry(rot["alt_NO"]["rank"]))
     if rot["win"]["SA"]["rank"] != 1 or rot["alt_NO"]["rank"] == 1:
         problems.append("Rotuma: no longer driest for Sep-Aug and not for Nov-Oct (caption)")
     diffs = [abs(g["alt_NO"]["rank"] - g["win"]["SA"]["rank"]) for g in F["gauges"]]
     T["fj97_no_same"], T["fj97_no_maxdiff"] = str(sum(x == 0 for x in diffs)), {1: "one", 2: "two", 3: "three"}.get(max(diffs), str(max(diffs)))
-    T["fj97_n87"] = str(sum(g["mo_1987_drier"] for g in F["gauges"]))
-    if int(T["fj97_n87"]) <= len(F["gauges"]) / 2:
-        problems.append("Fiji: May-Oct 1987 no longer drier than May-Oct 1998 at most gauges")
+    with87 = [g["mo_1987_drier"] for g in F["gauges"] if g["mo_1987_drier"] is not None]
+    T["fj97_n87"] = str(len(with87))
+    if not all(with87) or len(with87) < len(F["gauges"]) - 2:
+        problems.append("Fiji: May-Oct 1987 no longer drier than May-Oct 1998 at every gauge with a 1987 record")
+    # the missing-day rule: the only first places it decides are Nadi and Labasa for November-April (method note)
+    changed = sorted((g["name"], k, w["rank_unscreened"]) for g in F["gauges"] for k, w in g["win"].items() if w["rank"] == 1 and w["rank_unscreened"] != 1)
+    if changed != [("Labasa", "NA", 2), ("Nadi Airport", "NA", 2)]:
+        problems.append(f"Fiji: first places that depend on the missing-day rule changed: {changed}")
     for g in F["gauges"]:
         for k, w in g["win"].items():
             if w["rank"] > (w["n"] + 1) / 2:
@@ -445,7 +450,7 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
     vw = V["Western"]["vhi"]["MO"]
     T["fj97_veg_n"] = str(vw["n"])
     T["fj97_vhi_w_rp"] = dry(vw["rank"], vw["n"], "Western Division VHI May-Oct 1998")
-    if vw["rank"] != 1 or len({x["MO"]["n"] for dv in V.values() for x in dv.values()}) != 1 or vw["era_y1"] != 2006:
+    if vw["rank"] != 1 or len({x["MO"]["n"] for dv in V.values() for x in dv.values()}) != 1 or vw["era_y1"] != 2006 or {x["MO"]["years"][0] for dv in V.values() for x in dv.values()} != {1984}:
         problems.append("Fiji vegetation: Western VHI no longer the lowest of the seasons to 2006, or the divisions' records differ in length")
     era = sorted((v, y) for y, v, r in zip(vw["years"], vw["vals"], vw["ranks"]) if r is not None)
     T["fj97_vhi_w98"], T["fj97_vhi_w87"] = f"{era[0][0]:.3f}", f"{era[1][0]:.3f}"
@@ -460,8 +465,9 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
     T["fj97_ndvi_w_rp"] = _f(_rp(V["Western"]["ndvi"]["MO"]["rank"], V["Western"]["ndvi"]["MO"]["n"]))
     if any(w["rank"] > (w["n"] + 1) / 2 for w in oth + nd):
         problems.append("Fiji vegetation: a division's May-Oct 1998 index is above the median (text gives low-side return periods)")
-    if nrp[-1] >= orp[0] or nrp[-1] > 5:
-        problems.append("Fiji vegetation: NDVI no longer clearly less unusual than VHI ('the two indices disagree')")
+    apart = sum(_rp(V[dv]["vhi"]["MO"]["rank"], vw["n"]) >= 1.5 * _rp(V[dv]["ndvi"]["MO"]["rank"], vw["n"]) for dv in V)
+    if apart < 3 or _rp(vw["rank"], vw["n"]) < 3 * float(T["fj97_ndvi_w_rp"]):
+        problems.append("Fiji vegetation: VHI no longer much rarer than NDVI in the Western Division and in most divisions ('the two indices disagree')")
     na_low = [_rp(x["NA"]["rank"], x["NA"]["n"]) for dv in V.values() for x in dv.values() if x["NA"]["rank"] <= (x["NA"]["n"] + 1) / 2]
     T["fj97_veg_na_max_rp"] = _f(max(na_low)) if na_low else ""
     if not na_low or max(na_low) > 4:
