@@ -475,7 +475,7 @@ def render(spec: dict) -> str:
         raise SystemExit("pacific: page text no longer matches the data: " + "; ".join(problems))
     # hand-written, sourced text on Fiji's 1997/98 drought (not checked by the build: reread the sources on refresh);
     # parts start at a "<!-- part: name -->" line and may hold {{tokens}}
-    parts = dict(re.findall(r"<!-- part: (\w+) -->\n(.*?)(?=\n<!-- part: |\Z)", (DATA / "fiji_1997_text.html").read_text(encoding="utf-8"), flags=re.S))
+    parts = dict(re.findall(r"<!-- part: (\w+) -->\n(.*?)(?=\n<!-- part: |\Z)", (DATA / "fiji_1997_text.html").read_text(encoding="utf-8"), flags=re.DOTALL))
     page = tpl
     for marker, part in (("__FJ97_LEAD__", "lead"), ("__FJ97_IMPACT__", "impact"), ("__FJ97_IMPACT_CAPTION__", "caption"), ("__FJ97_BULLET__", "bullet")):
         if page.count(marker) != 1 or part not in parts:

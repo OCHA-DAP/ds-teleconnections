@@ -101,7 +101,7 @@ for sid, name, div in STATIONS:
         if yr not in s.index or len(clim) < 10:
             raise SystemExit(f"{name} {k}: no {yr} season or a short 1991-2020 base ({len(clim)})")
         pct = s / clim.mean() * 100
-        g["win"][k] = {"y0": int(s.index.min()), "y1": int(s.index.max()), "n": int(len(s)), "n_clim": int(len(clim)),
+        g["win"][k] = {"y0": int(s.index.min()), "y1": int(s.index.max()), "n": len(s), "n_clim": len(clim),
                        "mm": round(float(s.loc[yr])), "pct": round(float(pct.loc[yr]), 1), "rank": rank_low(s, yr),
                        "years": [int(y) for y in s.index], "pcts": [round(float(v), 1) for v in pct.values]}
     gauges.append(g)
@@ -122,7 +122,7 @@ for idx, rel in VEG_FILES.items():
             if yr not in m.index:
                 raise SystemExit(f"{div} {idx} {k}: no {yr} season")
             veg.setdefault(div, {}).setdefault(idx, {})[k] = {
-                "n": int(len(m)), "v": round(float(m.loc[yr]), 3), "rank": rank_low(m, yr), "mean": round(float(m.mean()), 3),
+                "n": len(m), "v": round(float(m.loc[yr]), 3), "rank": rank_low(m, yr), "mean": round(float(m.mean()), 3),
                 "years": [int(y) for y in m.index], "vals": [round(float(x), 3) for x in m.values]}
 
 # ---- sugar cane: FAOSTAT ----
@@ -140,8 +140,8 @@ t = t.dropna(subset=["Production"])
 chg = t.Production.pct_change().dropna() * 100
 cane = {"years": [int(y) for y in t.index], "prod_kt": [round(float(x) / 1000) for x in t.Production],
         "yield_t_ha": [round(float(x) / 1000, 1) for x in t.Yield],
-        "chg_1998": round(float(chg.loc[1998]), 1), "chg_rank": rank_low(chg, 1998), "chg_n": int(len(chg)),
-        "yield_rank": rank_low(t.Yield, 1998), "yield_n": int(len(t))}
+        "chg_1998": round(float(chg.loc[1998]), 1), "chg_rank": rank_low(chg, 1998), "chg_n": len(chg),
+        "yield_rank": rank_low(t.Yield, 1998), "yield_n": len(t)}
 
 out = {"fetched": date.today().isoformat(), "windows": {k: {"label": w[3], "year": w[2]} for k, w in WINDOWS.items()},
        "gauges": gauges, "veg": {"y1": VEG_END[:7], "div": veg}, "cane": cane}
