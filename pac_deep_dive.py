@@ -27,6 +27,7 @@ DATA = ROOT / "deep_dives" / "data" / SLUG
 OUT = ROOT / "out" / SLUG
 DOCS = ROOT / "docs" / "enso" / SLUG
 BUILT = "17 November 2026"
+UPDATED = "30 November 2026"   # Fiji 1997/98 section added; the forecast analysis is still as of BUILT
 
 
 def _r(x: float) -> int:
@@ -390,6 +391,7 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
         problems.append("Fiji gauge skill split (dry side good, Nausori/Suva poor) no longer holds")
     # Fiji 1997/98 (fiji_1997.json, from analysis/fj_1997.py)
     F = d["fj1997"]
+    T["updated"] = UPDATED
     T["fj97_fetched"] = date.fromisoformat(F["fetched"]).strftime("%-d %B %Y")
     G97 = {g["name"]: g for g in F["gauges"]}
     for key, nm in (("suva", "Suva (Laucala Bay)"), ("nadi", "Nadi Airport")):
@@ -402,13 +404,27 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
                 problems.append(f"{nm} {k}: 1997/98 no longer the driest on record (tiles say driest)")
     rec = [g for g in F["gauges"] if g["win"]["SA"]["rank"] == 1]
     T["fj97_n_rec"], T["fj97_n_gauges"] = str(len(rec)), str(len(F["gauges"]))
+    if len(rec) <= len(F["gauges"]) / 2:
+        problems.append("Fiji 1997/98: Sep-Aug no longer the driest on record at most gauges (summary bullet)")
     main3 = [g for g in F["gauges"] if g["div"] in ("Western", "Northern", "Central")]
-    if any(g["win"]["SA"]["rank"] > 2 for g in main3):
-        problems.append("Fiji 1997/98: a Western, Northern or Central gauge no longer has Sep-Aug as its driest or second driest")
+    second = [g["name"] for g in main3 if g["win"]["SA"]["rank"] == 2]
+    T["fj97_n_main"], T["fj97_n_rec_main"], T["fj97_second"] = str(len(main3)), str(sum(g["win"]["SA"]["rank"] == 1 for g in main3)), "".join(second)
+    if len(second) != 1 or any(g["win"]["SA"]["rank"] > 2 for g in main3):
+        problems.append("Fiji 1997/98: no longer 'driest at all but one Western, Northern or Central gauge, second driest at the other'")
     east = [g["win"]["SA"] for g in F["gauges"] if g["div"] == "Eastern"]
+    erp = sorted(_rp(w["rank"], w["n"]) for w in east)
+    T["fj97_east_rp"] = f"{_f(erp[0])} to {_f(erp[-1])}"
     if min(w["rank"] for w in east) < 3:
         problems.append("Fiji 1997/98: an Eastern Division gauge now ranks Sep-Aug among its two driest (caption says less dry)")
-    T["fj97_east_rp"] = _rng([_rp(w["rank"], w["n"]) for w in east], ".0f")
+    rot = G97["Rotuma"]
+    T["fj97_rotuma_no"] = _dry(rot["alt_NO"]["rank"])
+    if rot["win"]["SA"]["rank"] != 1 or rot["alt_NO"]["rank"] == 1:
+        problems.append("Rotuma: no longer driest for Sep-Aug and not for Nov-Oct (caption)")
+    diffs = [abs(g["alt_NO"]["rank"] - g["win"]["SA"]["rank"]) for g in F["gauges"]]
+    T["fj97_no_same"], T["fj97_no_maxdiff"] = str(sum(x == 0 for x in diffs)), {1: "one", 2: "two", 3: "three"}.get(max(diffs), str(max(diffs)))
+    T["fj97_n87"] = str(sum(g["mo_1987_drier"] for g in F["gauges"]))
+    if int(T["fj97_n87"]) <= len(F["gauges"]) / 2:
+        problems.append("Fiji: May-Oct 1987 no longer drier than May-Oct 1998 at most gauges")
     for g in F["gauges"]:
         for k, w in g["win"].items():
             if w["rank"] > (w["n"] + 1) / 2:
@@ -416,29 +432,43 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
     for nm, k in (("Nadi Airport", "NA"), ("Lautoka", "NA"), ("Labasa", "NA")):   # the same seasons in the gauge note above
         if abs(G97[nm]["win"][k]["pct"] - G[nm.replace(" Airport", "")]["pct"]["1997"]) > 2:
             problems.append(f"{nm}: 1997/98 differs between GHCN-Monthly and the GHCN-Daily gauge note")
+        if nm != "Lautoka" and G97[nm]["win"][k]["rank"] != 1:
+            problems.append(f"{nm}: 1997/98 no longer the driest Nov-Apr under the missing-day rule (method note)")
     T["fj97_era5_pct"] = str(_r(dict(zip(U["FJ"]["years"], U["FJ"]["obs"]))[1997]))
     T["fj97_era5_rp"] = dry(*obs_rk("FJ", 1997), "Fiji ERA5 1997/98")
     T["fj97_fc97"] = str(_r(fc_at("FJ", 1997)))
     T["fj97_fc97_rp"] = dry(*fc_rk("FJ", 1997), "Fiji November 1997 forecast")
     if not U["FJ"]["tri"]["NA"]["fc"] < fc_at("FJ", 1997):
         problems.append("Fiji: this year's forecast no longer drier than the November 1997 forecast")
+    # vegetation: ranked among the seasons to 2006 (the NOAA-AVHRR part of FAO's series)
     V = F["veg"]["div"]
     vw = V["Western"]["vhi"]["MO"]
     T["fj97_veg_n"] = str(vw["n"])
     T["fj97_vhi_w_rp"] = dry(vw["rank"], vw["n"], "Western Division VHI May-Oct 1998")
-    if vw["rank"] != 1 or len({x[k]["n"] for dv in V.values() for x in dv.values() for k in x}) != 1:
-        problems.append("Fiji vegetation: Western VHI no longer the lowest, or the divisions' records differ in length")
+    if vw["rank"] != 1 or len({x["MO"]["n"] for dv in V.values() for x in dv.values()}) != 1 or vw["era_y1"] != 2006:
+        problems.append("Fiji vegetation: Western VHI no longer the lowest of the seasons to 2006, or the divisions' records differ in length")
+    era = sorted((v, y) for y, v, r in zip(vw["years"], vw["vals"], vw["ranks"]) if r is not None)
+    T["fj97_vhi_w98"], T["fj97_vhi_w87"] = f"{era[0][0]:.3f}", f"{era[1][0]:.3f}"
+    if era[0][1] != 1998 or era[1][1] != 1987 or era[1][0] - era[0][0] > 0.01:
+        problems.append("Fiji vegetation: Western VHI no longer '1998 lowest by a narrow margin over 1987'")
     oth = [V[dv]["vhi"]["MO"] for dv in ("Northern", "Central", "Eastern")]
     orp = sorted(_rp(w["rank"], w["n"]) for w in oth)
     T["fj97_vhi_other_rp"] = _f(orp[0]) if _f(orp[0]) == _f(orp[-1]) else f"{_f(orp[0])} to {_f(orp[-1])}"
-    if any(w["rank"] > (w["n"] + 1) / 2 for w in oth):
-        problems.append("Fiji vegetation: a division's May-Oct 1998 VHI is above the median (tile gives a low-side return period)")
-    T["fj97_veg_na_max_rp"] = _f(max(_rp(x["NA"]["rank"], x["NA"]["n"]) for dv in V.values() for x in dv.values()))
-    if float(T["fj97_veg_na_max_rp"]) > 4:
-        problems.append("Fiji vegetation: a division was unusually low in the 1997/98 wet season (caption says none)")
-    T["fj97_ndvi_rp"] = _rng([_rp(V[dv]["ndvi"]["MO"]["rank"], vw["n"]) for dv in V], ".1f")
+    nd = [V[dv]["ndvi"]["MO"] for dv in V]
+    nrp = sorted(_rp(w["rank"], w["n"]) for w in nd)
+    T["fj97_ndvi_rp"] = f"{_f(nrp[0])} to {_f(nrp[-1])}"
+    T["fj97_ndvi_w_rp"] = _f(_rp(V["Western"]["ndvi"]["MO"]["rank"], V["Western"]["ndvi"]["MO"]["n"]))
+    if any(w["rank"] > (w["n"] + 1) / 2 for w in oth + nd):
+        problems.append("Fiji vegetation: a division's May-Oct 1998 index is above the median (text gives low-side return periods)")
+    if nrp[-1] >= orp[0] or nrp[-1] > 5:
+        problems.append("Fiji vegetation: NDVI no longer clearly less unusual than VHI ('the two indices disagree')")
+    na_low = [_rp(x["NA"]["rank"], x["NA"]["n"]) for dv in V.values() for x in dv.values() if x["NA"]["rank"] <= (x["NA"]["n"] + 1) / 2]
+    T["fj97_veg_na_max_rp"] = _f(max(na_low)) if na_low else ""
+    if not na_low or max(na_low) > 4:
+        problems.append("Fiji vegetation: 1997/98 wet-season values no longer 'not unusually low' (or none below the median)")
     C97 = F["cane"]
     cy = dict(zip(C97["years"], C97["prod_kt"]))
+    T["fj97_cane_y0"], T["fj97_cane_y1"] = str(C97["years"][0]), str(C97["years"][-1])
     T["fj97_cane_chg"] = str(_r(-C97["chg_1998"]))
     T["fj97_cane_97"], T["fj97_cane_98"] = f"{cy[1997] / 1000:.2f}", f"{cy[1998] / 1000:.2f}"
     T["fj97_cane_rp"] = _f(_rp(C97["chg_rank"], C97["chg_n"]))

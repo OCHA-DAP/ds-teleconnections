@@ -168,7 +168,7 @@ table.heat td.u small { display: block; font-weight: 400; color: var(--muted); f
   <p class="eyebrow">El Niño 2026/27 · Fiji, Solomon Islands, Tonga, Vanuatu</p>
   <h1>El Niño and the 2026/27 wet season in Fiji, Solomon Islands, Tonga and Vanuatu</h1>
   <p class="prose">How dry the November 2026 seasonal forecast is for the November–April wet season, how much of it comes from El Niño, and how it compares with past seasons and with CERF allocations.</p>
-  <p class="meta">OCHA Centre for Humanitarian Data · {{built}} · ECMWF SEAS5 forecast issued 1 November 2026; ERA5 rainfall to October 2026.</p>
+  <p class="meta">OCHA Centre for Humanitarian Data · {{built}}; Fiji 1997/98 section added {{updated}} · ECMWF SEAS5 forecast issued 1 November 2026; ERA5 rainfall to October 2026.</p>
 </header>
 
 <section aria-labelledby="now">
@@ -253,17 +253,17 @@ table.heat td.u small { display: block; font-weight: 400; color: var(--muted); f
   <h2 id="fj97">Fiji: the 1997/98 drought</h2>
   <p class="prose">__FJ97_LEAD__</p>
   <div class="tiles5">
-    <div class="tile"><span class="hd">Rainfall, Sep 1997–Aug 1998</span><span class="num">1 in {{fj97_suva_sa_rp}} years</span><span class="lbl">at Suva: the driest of {{fj97_suva_sa_n}} September–August periods since {{fj97_suva_sa_y0}} ({{fj97_suva_sa_pct}}% of average). Nadi Airport: 1 in {{fj97_nadi_sa_rp}} years ({{fj97_nadi_sa_pct}}%), the driest since {{fj97_nadi_sa_y0}}.</span></div>
+    <div class="tile"><span class="hd">Rainfall, Sep 1997–Aug 1998</span><span class="num">1 in {{fj97_suva_sa_rp}} years</span><span class="lbl">at Suva: the driest of {{fj97_suva_sa_n}} September–August periods since {{fj97_suva_sa_y0}} ({{fj97_suva_sa_pct}}% of average). Nadi Airport: 1 in {{fj97_nadi_sa_rp}} years ({{fj97_nadi_sa_pct}}%), the driest of {{fj97_nadi_sa_n}} complete periods since {{fj97_nadi_sa_y0}}.</span></div>
     <div class="tile"><span class="hd">Wet season, Nov 1997–Apr 1998</span><span class="num">1 in {{fj97_suva_na_rp}} years</span><span class="lbl">at Suva ({{fj97_suva_na_pct}}% of average); 1 in {{fj97_nadi_na_rp}} years at Nadi Airport ({{fj97_nadi_na_pct}}%). Fiji average in ERA5: 1 in {{fj97_era5_rp}} years ({{fj97_era5_pct}}%), from 1981 only.</span></div>
-    <div class="tile"><span class="hd">Vegetation, May–Oct 1998</span><span class="num">1 in {{fj97_vhi_w_rp}} years</span><span class="lbl">in the Western Division: the lowest Vegetation Health Index of {{fj97_veg_n}} seasons since 1984. Other divisions: 1 in {{fj97_vhi_other_rp}} years.</span></div>
+    <div class="tile"><span class="hd">Vegetation, May–Oct 1998</span><span class="num">1 in {{fj97_vhi_w_rp}} years</span><span class="lbl">in the Western Division on the Vegetation Health Index, the lowest of {{fj97_veg_n}} seasons 1984–2006; 1 in {{fj97_ndvi_w_rp}} years on greenness (NDVI) alone. Other divisions: 1 in {{fj97_vhi_other_rp}} years. Weak evidence: the two indices disagree.</span></div>
     <div class="tile"><span class="hd">Cane harvest, 1998</span><span class="num">1 in {{fj97_cane_rp}} years</span><span class="lbl">for a fall this large: production fell {{fj97_cane_chg}}% from 1997 ({{fj97_cane_97}} to {{fj97_cane_98}} million tonnes), the {{fj97_cane_rankw}} fall in {{fj97_cane_n}} years.</span></div>
-    <div class="tile"><span class="hd">November forecast, 1997 and 2026</span><span class="num">{{fj97_fc97}}% and {{FJ_NA}}%</span><span class="lbl">of the average forecast for November–April: 1 in {{fj97_fc97_rp}} years in 1997, 1 in {{FJ_NA_rp}} years in 2026. After the 1997 forecast, ERA5 recorded {{fj97_era5_pct}}% of average rainfall.</span></div>
+    <div class="tile"><span class="hd">November forecast, 1997 and 2026</span><span class="num">{{fj97_fc97}}% and {{FJ_NA}}%</span><span class="lbl">of the average forecast for November–April: 1 in {{fj97_fc97_rp}} years in 1997, 1 in {{FJ_NA_rp}} years in 2026. After the 1997 forecast, ERA5 recorded {{fj97_era5_pct}}% of average rainfall. For 2026/27 the past relation between forecasts and rainfall gives about {{FJ_oexp}}% (90% range {{FJ_olo}}–{{FJ_ohi}}%).</span></div>
   </div>
   <div class="panel">
     <h3>Rainfall return period by gauge</h3>
     <div class="scroll"><table class="heat" id="fjrain"></table></div>
     <div class="rpleg" id="fjrainleg"></div>
-    <p class="caption">Return period among each gauge's own seasons (record start under the name), with % of its 1991–2020 average below. September 1997–August 1998, the months OCHA gave for the drought, was the driest such period on record at {{fj97_n_rec}} of the {{fj97_n_gauges}} gauges, and the driest or second driest at every gauge in the Western, Northern and Central Divisions. The Lau islands of the Eastern Division were less dry (1 in {{fj97_east_rp}} years). + marks the driest on record, where the return period could be longer. Source: NOAA GHCN-Monthly.</p>
+    <p class="caption">Return period among each gauge's own complete seasons (earliest record start under the name), with % of its 1991–2020 average below. September 1997–August 1998, the months OCHA gave for the drought, was the driest such period on record at {{fj97_n_rec_main}} of the {{fj97_n_main}} gauges in the Western, Northern and Central Divisions and the second driest at the other ({{fj97_second}}). The Lau islands of the Eastern Division were less dry (1 in {{fj97_east_rp}} years). At Rotuma (12°S) the result depends on the start month: the driest on record for September–August, the {{fj97_rotuma_no}} for November–October. May–October 1987 was drier than May–October 1998 at {{fj97_n87}} of the {{fj97_n_gauges}} gauges. + marks the driest on record, where the return period could be longer. Source: NOAA GHCN-Monthly.</p>
   </div>
   <div class="panel">
     <h3>Rainfall by year at one gauge</h3>
@@ -277,8 +277,8 @@ table.heat td.u small { display: block; font-weight: 400; color: var(--muted); f
     <div class="scroll"><table class="heat" id="fjveg"></table></div>
     <div class="controls"><div class="seg" role="group" aria-label="Division" id="fjvdiv"></div><div class="seg" role="group" aria-label="Index" id="fjvidx"></div></div>
     <div id="fjvegchart" class="scroll"></div>
-    <div class="legend"><span><span class="sw" style="background:var(--dry)"></span>1998</span><span><span class="sw" style="background:var(--context)"></span>other years</span><span id="fjvegrp"></span></div>
-    <p class="caption">Table: return period of an index this low among the {{fj97_veg_n}} seasons 1984–2020 (high: this high), index value below. Chart: May–October average by year, against the 1984–2020 average. Vegetation was not unusually low during the 1997/98 wet season (no division below 1 in {{fj97_veg_na_max_rp}} years) and fell in the dry season that followed. The Vegetation Health Index combines greenness (NDVI) with land-surface temperature; on NDVI alone May–October 1998 was 1 in {{fj97_ndvi_rp}} years. This satellite record is weak evidence: the sensor (AVHRR) is noisy over small, cloudy islands, the years before 2007 come from older NOAA satellites, and FAO's series for the Central and Western Divisions stop in April 2021. Source: FAO ASIS.</p>
+    <div class="legend"><span><span class="sw" style="background:var(--dry)"></span>1998</span><span><span class="sw" style="background:var(--context)"></span>1984–2006</span><span><span class="sw" style="background:var(--typical)"></span>2007 onwards (newer satellite, not ranked)</span><span id="fjvegrp"></span></div>
+    <p class="caption">Table: return period of an index this low among the seasons 1984–2006 ({{fj97_veg_n}} for May–October; high: this high), index value below. Chart: May–October average by year, against the 1984–2006 average. From 2007 FAO's series comes from a newer satellite and is higher in every division, so later years are shown and not ranked. Vegetation was not unusually low during the 1997/98 wet season (the rarest low value was 1 in {{fj97_veg_na_max_rp}} years) and fell in the dry season that followed. The Vegetation Health Index combines greenness (NDVI) with land-surface temperature; on NDVI alone May–October 1998 was 1 in {{fj97_ndvi_rp}} years. This is weak evidence: the two indices disagree, the sensor (AVHRR) is noisy over small, cloudy islands, and in the Western Division 1998 is the lowest by a narrow margin over 1987 ({{fj97_vhi_w98}} against {{fj97_vhi_w87}}). Source: FAO ASIS.</p>
   </div>
   <div class="panel">
     <h3>Sugar cane production</h3>
@@ -329,7 +329,7 @@ __OUTLOOKS__
     <p><b>Return periods.</b> (n + 1) / rank, with the n values ranked from the driest (Weibull plotting position): forecasts among the {{n_fc}} November forecasts 1981–2026, observed November–April seasons among the {{n_obs_na}} seasons 1981/82–2025/26, July–October among 1981–2026, and grid cells on the map in the same way. Above the median the count starts from the wettest (marked wet). + marks the driest (or wettest) on record: the record only shows that the return period is at least that long. Forecasts are ranked as issued, without removing their trend. A forecast's return period says how unusual the forecast is, not the season. For the season, the observed rainfall that the past relation between forecasts and ERA5 gives for this forecast is placed among the observed seasons; a value drier than all of them is described as such.</p>
     <p><b>Observed rainfall.</b> ERA5 monthly rainfall over the same areas, 1981–October 2026, percentages of 1991–2020. ERA5 is a reanalysis; over small islands it largely reflects the surrounding ocean (Tonga's land covers less than one ERA5 cell). Solomon Islands groups are equal-weight averages of their provinces. Rain gauges (GHCN-Daily) were usable only in Fiji; records for Vanuatu, Tonga and Solomon Islands in that archive are too broken. For Tonga, July–October CHIRPS v2 (Climate Hazards Center) over the islands' land cells serves as a second record.</p>
     <p><b>El Niño share.</b> Straight-line fits of each area's November–April forecast (and of ERA5) on Niño3.4 known at the start of November, 1982–2025, for three series: NOAA OISST October (+{{n34_oct}} °C in 2026; 1982–2025 maximum +{{n34_oct_max}}), NOAA ERSST v6 October (+{{psl_oct}}; maximum +{{psl_oct_max}}) and the ONI for August–October (+{{oni_aso}}; maximum +{{oni_aso_max}}). Each fit is run with and without a linear trend term, since the November forecasts rise by {{trend3}}% per decade. Neutral year: the fit's value for 2026 with Niño3.4 at zero. El Niño share: the Niño3.4 term at the 2026 value as a share of the gap between the neutral year and the forecast, capped at 100%. Past forecasts scatter about the fits by {{fit_sd}} points (one standard deviation). Confidence interval of the El Niño share: each of the six fits refitted on 2,000 resamples of the 1982–2025 seasons (5th to 95th percentile); the page gives the lowest and highest ends across the six. Correlations are after removing a linear trend from both series, with 90% confidence intervals (Fisher z); ERSST and the ONI give correlations within {{r_series_diff}} of OISST. OISST and ERSST differ by {{oisst_ersst_gap}} °C for October 2026, far more than in any earlier October. Niño3, Niño4 and their difference did not explain observed rainfall better than Niño3.4 (share of variation, the squared correlation, in Fiji: {{r2_fj_idx}}), except in Vanuatu, where Niño4 does about as well ({{r2_vu_n4}}). October 2026 Niño4 (+{{n4_oct}} °C) is within its past range. Observed rainfall for this forecast: linear fit of ERA5 on the forecast, 1982–2025, extended to the 2026 forecast (below every past forecast in Fiji and Tonga), with a 90% prediction interval.</p>
-    <p><b>Fiji 1997/98.</b> Rainfall: NOAA GHCN-Monthly (version 4) totals for every Fiji gauge whose record starts before 1960 and covers 1997/98, plus Nausori, Labasa and Lautoka. Three periods, the same for every gauge and year: November–April, May–October and the twelve months September–August, which OCHA's situation report of 16 December 1998 gives for the drought (November–October gives the same rank at 7 of the 12 gauges and a rank within two at the rest). A month counts when at most two days are missing, and a season needs all its months; this leaves out Nadi's 1979 months, whose totals are far below the GPCC analysis for the same area. Percentages are of each gauge's own 1991–2020 average. Vegetation: FAO ASIS ten-day Vegetation Health Index and NDVI averaged over each division (NDVI over cropland), seasons 1984–2020 with all 18 ten-day values. Cane: FAOSTAT production and yield, 1961–2024; the return period is for the fall from the year before. All ranked from the lowest, return period (n + 1) / rank. Downloaded {{fj97_fetched}}. The declaration and the impact figures are from the sources linked in that section.</p>
+    <p><b>Fiji 1997/98.</b> Rainfall: NOAA GHCN-Monthly (version 4) totals for every Fiji gauge whose record starts before 1960 and covers 1997/98, plus Nausori, Labasa and Lautoka. Suva's record joins three nearby sites. Three periods, the same for every gauge and year: November–April, May–October and the twelve months September–August, which OCHA's situation report of 16 December 1998 gives for the drought. November–October was tried first; it gives the same rank at {{fj97_no_same}} of the {{fj97_n_gauges}} gauges and a rank within {{fj97_no_maxdiff}} at the rest. A month counts when at most two days are missing, and a season needs all its months. Missing days are known only for months built from daily reports (mostly from 1980; Nadi from 1961); earlier months cannot be screened. The rule leaves out Nadi's seasons that include 1979, whose totals are far below the GPCC analysis for the same area, and Labasa's 2014/15; counting them would put 1997/98 second for November–April at those two gauges. Percentages are of each gauge's own 1991–2020 average. Vegetation: FAO ASIS ten-day Vegetation Health Index and NDVI averaged over each division (NDVI over cropland), seasons with all 18 ten-day values. FAO's series comes from NOAA satellites for 1984–2006 and from MetOp satellites from 2007 (<a href="https://agritechobservatory.review.fao.org/en/agricultural-stress-index-system-asis">FAO</a>), and nearly all May–October values from 2007 are above the 1984–2006 average, so ranks use seasons ending by 2006. FAO's series for the Central and Western Divisions stop in April 2021. Cane: FAOSTAT production and yield, {{fj97_cane_y0}}–{{fj97_cane_y1}}; the return period is for the fall from the year before. All ranked from the lowest, return period (n + 1) / rank. Downloaded {{fj97_fetched}}. The declarations and the impact figures are from the sources linked in that section.</p>
     <p><b>ENSO colours.</b> October Niño3.4 (OISST): La Niña ≤ −0.5 °C, El Niño ≥ +0.5 °C, strong El Niño ≥ +1.5 °C.</p>
     <p><b>Code.</b> Analysis scripts in <code>deep_dives/data/pacific/analysis/</code> of the ds-teleconnections repository; this page is built by <code>pac_deep_dive.py</code>.</p>
   </div>
@@ -680,7 +680,7 @@ const DATA = __DATA__;
   /* ---------- 8. Fiji 1997/98 ---------- */
   const F = DATA.fj1997, FW = ["NA", "MO", "SA"], FW_LBL = { NA: "Nov–Apr", MO: "May–Oct", SA: "Sep–Aug (12 months)" };
   const fSeason = (k, y) => k === "MO" ? String(y) : season(y);
-  /* bars from a baseline, one per year (gaps stay empty); o: lo, hi, base, ticks, fmt, hl, step, lab, tipf, aria, hlLabel */
+  /* bars from a baseline, one per year (gaps stay empty); o: lo, hi, base, ticks, fmt, hl, step, lab, tipf, aria, hlLabel, fade */
   function barChart(hostId, years, vals, o) {
     const host = document.getElementById(hostId); host.innerHTML = "";
     const y0 = years[0], y1 = years[years.length - 1], Wd = 900, Ht = 300, m = { l: 50, r: 10, t: 16, b: 34 }, bw = (Wd - m.l - m.r) / (y1 - y0 + 1);
@@ -691,7 +691,7 @@ const DATA = __DATA__;
     const labels = [];
     years.forEach((y, i) => {
       const v = vals[i], top = sy(Math.max(v, o.base)), bot = sy(Math.min(v, o.base)), hl = y === o.hl;
-      const r = el("rect", { x: sx(y) + Math.min(1.5, bw * 0.12), y: top, width: Math.max(1, bw - 2 * Math.min(1.5, bw * 0.12)), height: Math.max(1, bot - top), rx: Math.min(2, bw / 4), fill: hl ? css("--dry") : css("--context"), tabindex: 0 }, svg);
+      const r = el("rect", { x: sx(y) + Math.min(1.5, bw * 0.12), y: top, width: Math.max(1, bw - 2 * Math.min(1.5, bw * 0.12)), height: Math.max(1, bot - top), rx: Math.min(2, bw / 4), fill: hl ? css("--dry") : o.fade && o.fade(y) ? css("--typical") : css("--context"), tabindex: 0 }, svg);
       bindTip(r, o.tipf(y, v, i));
       if (hl) labels.push(() => { const below = v < o.base; const t = el("text", { x: sx(y) + bw / 2, y: below ? Math.min(bot + 13, Ht - m.b - 3) : top - 5, "text-anchor": sx(y) > Wd - 90 ? "end" : "middle", "font-size": 11.5, "font-weight": 700, fill: css("--ink"), "paint-order": "stroke", stroke: css("--surface"), "stroke-width": 3 }, svg); t.textContent = o.hlLabel; });
     });
@@ -708,7 +708,7 @@ const DATA = __DATA__;
         const w = g.win[k], td = tr.insertCell(), o = rpOf(w.rank, w.n), bg = rpCol(o);
         td.className = "c"; td.style.background = bg; td.style.color = textOn(bg); td.tabIndex = 0;
         td.innerHTML = `${rpText(o)}<small>${Math.round(w.pct)}%</small>`;
-        bindTip(td, `<b>${g.name}, ${F.windows[k].label}</b><br>${w.mm.toLocaleString("en-US")} mm, ${Math.round(w.pct)}% of the 1991–2020 average<br>${rankWord(w.rank, w.n)} of ${w.n} seasons since ${fSeason(k, w.y0)}: ${rpYears(o)}`);
+        bindTip(td, `<b>${g.name}, ${F.windows[k].label}</b><br>${w.mm.toLocaleString("en-US")} mm, ${Math.round(w.pct)}% of the 1991–2020 average${w.n_clim < 25 ? ` (${w.n_clim} of its 30 seasons on record)` : ""}<br>${rankWord(w.rank, w.n)} of ${w.n} seasons since ${fSeason(k, w.y0)}: ${rpYears(o)}`);
       });
     });
     const u = U.FJ, i97 = u.years.indexOf(1997), nO = nOf(u.obs), o = rpOf(u.obs_rank[i97], nO), bg = rpCol(o), tr = t.insertRow();
@@ -719,14 +719,15 @@ const DATA = __DATA__;
   function drawFjRain() {
     document.querySelectorAll("#fjwin button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === fjW)));
     const g = F.gauges.find(x => x.name === fjG), w = g.win[fjW], yr = F.windows[fjW].year, hi = Math.min(300, Math.ceil(Math.max(...w.pcts) / 50) * 50);
-    const sorted = w.pcts.slice().sort((a, b) => a - b), rk = v => sorted.findIndex(x => x >= v) + 1;
     barChart("fjrainchart", w.years, w.pcts, { lo: 0, hi, base: 100, ticks: Array.from({ length: hi / 50 + 1 }, (_, i) => i * 50), fmt: v => v + "%", hl: yr, step: w.years.length > 60 ? 10 : 5,
       lab: y => fSeason(fjW, y), hlLabel: fSeason(fjW, yr), aria: `${g.name}: ${FW_LBL[fjW]} rainfall by year, % of average`,
-      tipf: (y, v) => `<b>${g.name}, ${FW_LBL[fjW]} ${fSeason(fjW, y)}</b><br>${v.toFixed(0)}% of the 1991–2020 average<br>${rankWord(rk(v), w.n)} of ${w.n}: ${rpYears(rpOf(rk(v), w.n))}` });
+      tipf: (y, v, i) => `<b>${g.name}, ${FW_LBL[fjW]} ${fSeason(fjW, y)}</b><br>${v.toFixed(0)}% of the 1991–2020 average<br>${rankWord(w.ranks[i], w.n)} of ${w.n}: ${rpYears(rpOf(w.ranks[i], w.n))}` });
     document.getElementById("fjrainrp").innerHTML = `<b>${fSeason(fjW, yr)}: ${Math.round(w.pct)}% of average, ${rankWord(w.rank, w.n)} of ${w.n} seasons, ${rpYears(rpOf(w.rank, w.n))}</b>`;
   }
   const VDIV = ["Western", "Northern", "Central", "Eastern"], VIDX = { vhi: "Vegetation Health Index", ndvi: "NDVI" };
   const vegText = o => `1 in ${fmtRp(o.rp)}${o.top ? "+" : ""}${o.wet ? " high" : ""}`;
+  const vegYears = o => `1 in ${fmtRp(o.rp)}${o.top ? "+" : ""} years for a value this ${o.wet ? "high" : "low"}`;
+  const lowWord = (rank, n) => rpOf(rank, n).wet ? (rank === n ? "highest" : ord(n - rank + 1) + " highest") : (rank === 1 ? "lowest" : ord(rank) + " lowest");
   function drawFjVegTable() {
     const t = document.getElementById("fjveg"); t.innerHTML = "";
     const cols = [["vhi", "NA"], ["vhi", "MO"], ["ndvi", "NA"], ["ndvi", "MO"]];
@@ -737,7 +738,7 @@ const DATA = __DATA__;
         const w = F.veg.div[dv][i][k], td = tr.insertCell(), o = rpOf(w.rank, w.n), bg = rpCol(o);
         td.className = "c"; td.style.background = bg; td.style.color = textOn(bg); td.tabIndex = 0;
         td.innerHTML = `${vegText(o)}<small>${w.v.toFixed(2)}</small>`;
-        bindTip(td, `<b>${dv} Division, ${VIDX[i]}, ${F.windows[k].label}</b><br>${w.v.toFixed(2)} (1984–2020 average ${w.mean.toFixed(2)})<br>${w.rank === 1 ? "lowest" : ord(w.rank) + " lowest"} of ${w.n} seasons: 1 in ${fmtRp((w.n + 1) / w.rank)}${w.rank === 1 ? "+" : ""} years for a value this low`);
+        bindTip(td, `<b>${dv} Division, ${VIDX[i]}, ${F.windows[k].label}</b><br>${w.v.toFixed(2)} (1984–2006 average ${w.mean.toFixed(2)})<br>${lowWord(w.rank, w.n)} of ${w.n} seasons to ${w.era_y1 + (k === "NA" ? 1 : 0)}: ${vegYears(o)}`);
       });
     });
   }
@@ -746,11 +747,10 @@ const DATA = __DATA__;
     document.querySelectorAll("#fjvdiv button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === fjVD)));
     document.querySelectorAll("#fjvidx button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === fjVI)));
     const w = F.veg.div[fjVD][fjVI].MO, lo = Math.floor(Math.min(...w.vals) * 10) / 10, hi = Math.ceil(Math.max(...w.vals) * 10) / 10;
-    const sorted = w.vals.slice().sort((a, b) => a - b), rk = v => sorted.findIndex(x => x >= v) + 1;
     barChart("fjvegchart", w.years, w.vals, { lo, hi, base: w.mean, ticks: Array.from({ length: Math.round((hi - lo) * 10) + 1 }, (_, i) => +(lo + i / 10).toFixed(1)), fmt: v => v.toFixed(1), hl: 1998, step: 5,
-      lab: y => String(y), hlLabel: "1998", aria: `${fjVD} Division: May–October ${VIDX[fjVI]} by year`,
-      tipf: (y, v) => `<b>${fjVD} Division, May–Oct ${y}</b><br>${VIDX[fjVI]} ${v.toFixed(2)} (average ${w.mean.toFixed(2)})<br>${rk(v) === 1 ? "lowest" : ord(rk(v)) + " lowest"} of ${w.n}` });
-    document.getElementById("fjvegrp").innerHTML = `<b>May–Oct 1998: ${w.v.toFixed(2)}, ${w.rank === 1 ? "lowest" : ord(w.rank) + " lowest"} of ${w.n} seasons, 1 in ${fmtRp((w.n + 1) / w.rank)}${w.rank === 1 ? "+" : ""} years</b>`;
+      lab: y => String(y), hlLabel: "1998", aria: `${fjVD} Division: May–October ${VIDX[fjVI]} by year`, fade: y => y > w.era_y1,
+      tipf: (y, v, i) => `<b>${fjVD} Division, May–Oct ${y}</b><br>${VIDX[fjVI]} ${v.toFixed(2)} (1984–2006 average ${w.mean.toFixed(2)})<br>` + (w.ranks[i] == null ? "newer satellite series, not ranked" : `${lowWord(w.ranks[i], w.n)} of ${w.n} seasons 1984–${w.era_y1}`) });
+    document.getElementById("fjvegrp").innerHTML = `<b>May–Oct 1998: ${w.v.toFixed(2)}, ${lowWord(w.rank, w.n)} of ${w.n} seasons 1984–${w.era_y1}, ${vegYears(rpOf(w.rank, w.n))}</b>`;
   }
   function drawFjCane() {
     const c = F.cane, mt = c.prod_kt.map(v => v / 1000);
@@ -759,7 +759,7 @@ const DATA = __DATA__;
   }
   function setupFj() {
     const sel = document.getElementById("fjgauge");
-    F.gauges.forEach(g => { const o = document.createElement("option"); o.value = g.name; o.textContent = `${g.name} (since ${g.win.SA.y0})`; sel.appendChild(o); });
+    F.gauges.forEach(g => { const o = document.createElement("option"); o.value = g.name; o.textContent = g.name; sel.appendChild(o); });
     sel.value = fjG; sel.onchange = () => { fjG = sel.value; drawFjRain(); };
     const bw = document.getElementById("fjwin");
     [["SA", "Sep–Aug (12 months)"], ["NA", "Nov–Apr"], ["MO", "May–Oct"]].forEach(([k, l]) => { const b = document.createElement("button"); b.textContent = l; b.dataset.k = k; b.onclick = () => { fjW = k; drawFjRain(); }; bw.appendChild(b); });
