@@ -388,12 +388,79 @@ def tokens(d: dict) -> tuple[dict, list[str]]:
         problems.append("Fiji gauges: dry side no longer more El Niño-sensitive than wet side")
     if not (min(g["skill_gauge"] for g in dry_side) > 0.6 and max(g["skill_gauge"] for g in wet_side) < 0.4):
         problems.append("Fiji gauge skill split (dry side good, Nausori/Suva poor) no longer holds")
+    # Fiji 1997/98 (fiji_1997.json, from analysis/fj_1997.py)
+    F = d["fj1997"]
+    T["fj97_fetched"] = date.fromisoformat(F["fetched"]).strftime("%-d %B %Y")
+    G97 = {g["name"]: g for g in F["gauges"]}
+    for key, nm in (("suva", "Suva (Laucala Bay)"), ("nadi", "Nadi Airport")):
+        for k in ("SA", "NA"):
+            w = G97[nm]["win"][k]
+            T[f"fj97_{key}_{k.lower()}_rp"] = dry(w["rank"], w["n"], f"{nm} {k} 1997/98")
+            T[f"fj97_{key}_{k.lower()}_pct"] = str(_r(w["pct"]))
+            T[f"fj97_{key}_{k.lower()}_n"], T[f"fj97_{key}_{k.lower()}_y0"] = str(w["n"]), str(w["y0"])
+            if w["rank"] != 1:
+                problems.append(f"{nm} {k}: 1997/98 no longer the driest on record (tiles say driest)")
+    rec = [g for g in F["gauges"] if g["win"]["SA"]["rank"] == 1]
+    T["fj97_n_rec"], T["fj97_n_gauges"] = str(len(rec)), str(len(F["gauges"]))
+    main3 = [g for g in F["gauges"] if g["div"] in ("Western", "Northern", "Central")]
+    if any(g["win"]["SA"]["rank"] > 2 for g in main3):
+        problems.append("Fiji 1997/98: a Western, Northern or Central gauge no longer has Sep-Aug as its driest or second driest")
+    east = [g["win"]["SA"] for g in F["gauges"] if g["div"] == "Eastern"]
+    if min(w["rank"] for w in east) < 3:
+        problems.append("Fiji 1997/98: an Eastern Division gauge now ranks Sep-Aug among its two driest (caption says less dry)")
+    T["fj97_east_rp"] = _rng([_rp(w["rank"], w["n"]) for w in east], ".0f")
+    for g in F["gauges"]:
+        for k, w in g["win"].items():
+            if w["rank"] > (w["n"] + 1) / 2:
+                problems.append(f"{g['name']} {k}: 1997/98 above the median (table would label it wet)")
+    for nm, k in (("Nadi Airport", "NA"), ("Lautoka", "NA"), ("Labasa", "NA")):   # the same seasons in the gauge note above
+        if abs(G97[nm]["win"][k]["pct"] - G[nm.replace(" Airport", "")]["pct"]["1997"]) > 2:
+            problems.append(f"{nm}: 1997/98 differs between GHCN-Monthly and the GHCN-Daily gauge note")
+    T["fj97_era5_pct"] = str(_r(dict(zip(U["FJ"]["years"], U["FJ"]["obs"]))[1997]))
+    T["fj97_era5_rp"] = dry(*obs_rk("FJ", 1997), "Fiji ERA5 1997/98")
+    T["fj97_fc97"] = str(_r(fc_at("FJ", 1997)))
+    T["fj97_fc97_rp"] = dry(*fc_rk("FJ", 1997), "Fiji November 1997 forecast")
+    if not U["FJ"]["tri"]["NA"]["fc"] < fc_at("FJ", 1997):
+        problems.append("Fiji: this year's forecast no longer drier than the November 1997 forecast")
+    V = F["veg"]["div"]
+    vw = V["Western"]["vhi"]["MO"]
+    T["fj97_veg_n"] = str(vw["n"])
+    T["fj97_vhi_w_rp"] = dry(vw["rank"], vw["n"], "Western Division VHI May-Oct 1998")
+    if vw["rank"] != 1 or len({x[k]["n"] for dv in V.values() for x in dv.values() for k in x}) != 1:
+        problems.append("Fiji vegetation: Western VHI no longer the lowest, or the divisions' records differ in length")
+    oth = [V[dv]["vhi"]["MO"] for dv in ("Northern", "Central", "Eastern")]
+    orp = sorted(_rp(w["rank"], w["n"]) for w in oth)
+    T["fj97_vhi_other_rp"] = _f(orp[0]) if _f(orp[0]) == _f(orp[-1]) else f"{_f(orp[0])} to {_f(orp[-1])}"
+    if any(w["rank"] > (w["n"] + 1) / 2 for w in oth):
+        problems.append("Fiji vegetation: a division's May-Oct 1998 VHI is above the median (tile gives a low-side return period)")
+    T["fj97_veg_na_max_rp"] = _f(max(_rp(x["NA"]["rank"], x["NA"]["n"]) for dv in V.values() for x in dv.values()))
+    if float(T["fj97_veg_na_max_rp"]) > 4:
+        problems.append("Fiji vegetation: a division was unusually low in the 1997/98 wet season (caption says none)")
+    T["fj97_ndvi_rp"] = _rng([_rp(V[dv]["ndvi"]["MO"]["rank"], vw["n"]) for dv in V], ".1f")
+    C97 = F["cane"]
+    cy = dict(zip(C97["years"], C97["prod_kt"]))
+    T["fj97_cane_chg"] = str(_r(-C97["chg_1998"]))
+    T["fj97_cane_97"], T["fj97_cane_98"] = f"{cy[1997] / 1000:.2f}", f"{cy[1998] / 1000:.2f}"
+    T["fj97_cane_rp"] = _f(_rp(C97["chg_rank"], C97["chg_n"]))
+    T["fj97_cane_n"] = str(C97["chg_n"])
+    T["fj97_cane_rankw"] = {2: "second-largest", 3: "third-largest"}.get(C97["chg_rank"], "")
+    yl = dict(zip(C97["years"], C97["yield_t_ha"]))
+    falls = {y: cy[y] / cy[y - 1] - 1 for y in C97["years"][1:]}
+    if not T["fj97_cane_rankw"] or min(falls, key=falls.get) != 1983:
+        problems.append("Fiji cane: 1998 no longer the second- or third-largest fall, or 1983 no longer the largest")
+    T["fj97_cane_yield"] = f"{yl[1998]:.1f}"
+    T["fj97_cane_yield_rankw"] = f"{_ord(C97['yield_rank'])} lowest"
+    T["fj97_cane_yield_n"] = str(C97["yield_n"])
+    T["fj97_cane_yield_rp"] = _f(_rp(C97["yield_rank"], C97["yield_n"]))
+    if sorted(y for y in yl if y < 1998 and yl[y] < yl[1998]) != [1961, 1983]:
+        problems.append("Fiji cane: years before 1998 with a lower yield are no longer 1961 and 1983")
     return T, problems
 
 
 def render(spec: dict) -> str:
     tpl = (DATA / "template.html").read_text(encoding="utf-8")
     data = json.loads((DATA / "page_data.json").read_text(encoding="utf-8"))
+    data["fj1997"] = json.loads((DATA / "fiji_1997.json").read_text(encoding="utf-8"))
     T, problems = tokens(data)
     for card_tok in re.findall(r"\{\{(\w+)\}\}", spec["assessment"]["one_line"]):
         problems.append(f"card one_line holds a token ({card_tok}): write the number")
@@ -406,7 +473,14 @@ def render(spec: dict) -> str:
             problems.append(f"card one_line misses '{phrase}'")
     if problems:
         raise SystemExit("pacific: page text no longer matches the data: " + "; ".join(problems))
+    # hand-written, sourced text on Fiji's 1997/98 drought (not checked by the build: reread the sources on refresh);
+    # parts start at a "<!-- part: name -->" line and may hold {{tokens}}
+    parts = dict(re.findall(r"<!-- part: (\w+) -->\n(.*?)(?=\n<!-- part: |\Z)", (DATA / "fiji_1997_text.html").read_text(encoding="utf-8"), flags=re.S))
     page = tpl
+    for marker, part in (("__FJ97_LEAD__", "lead"), ("__FJ97_IMPACT__", "impact"), ("__FJ97_IMPACT_CAPTION__", "caption"), ("__FJ97_BULLET__", "bullet")):
+        if page.count(marker) != 1 or part not in parts:
+            raise SystemExit(f"pacific: template must hold {marker} exactly once and fiji_1997_text.html a part '{part}'")
+        page = page.replace(marker, parts[part].strip())
     missing = sorted(set(re.findall(r"\{\{(\w+)\}\}", page)) - set(T))
     if missing:
         raise SystemExit(f"pacific: template tokens without a value: {missing}")

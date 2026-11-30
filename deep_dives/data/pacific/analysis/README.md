@@ -11,6 +11,7 @@ read-only, through ocha-stratus with the connection settings from the environmen
 | CHIRPS v2 July–October 1981–2026 for Tonga and Fiji (CHC COGs, one windowed read at a time: CHC rate-limits parallel reads) | `chc_window.py SP/data/chc/ton_jaso.npz -176.3 -173.6 -22.4 -15.5 7,8,9,10 1981 2026`, and the same for `fji_e` (176.8–180°E) and `fji_w` (180–178°W) | `SP/data/chc/*.npz` |
 | CHIRPS check of the July–October rain so far against ERA5 | `chc_units.py SP` | `SP/data/chirps_jaso.json` (read by `synth.py` when present) |
 | Page data and tables | `synth.py SP deep_dives/data/pacific` | `page_data.json`, `results/*.csv` |
+| Fiji's 1997/98 drought (added 30 November 2026): long gauge records (GHCN-Monthly v4), FAO ASIS vegetation indices by division, FAOSTAT cane; downloads its own inputs, needs no database | `fj_1997.py SP deep_dives/data/pacific` | `fiji_1997.json` |
 
 `dl_chirps.py` and `chirps_units.py` (CHIRPS from the IRI Data Library) were tried first; the IRI server did not answer
 in time on 17 November 2026, so the page uses the CHC route above. The Fiji CHC fetch hit CHC's rate limit (HTTP 429) on
@@ -35,3 +36,9 @@ Definitions used throughout:
 - Solomon Islands groups are equal-weight means of provinces: south-east SB05, SB08, SB09; centre SB04, SB06, SB07;
   north-west SB01, SB02, SB03. Honiara (SB10) has no ERA5 cell; Ha'apai (TO3) has no SEAS5 cell.
 - Fiji gauges: GHCN-Daily, months with at most two missing days; November–April totals only when all six months pass.
+- Fiji 1997/98 section: `fj_1997.py` is separate from `synth.py`, so the section can be refreshed without rerunning the
+  forecast analysis. Its rules (three fixed periods, at most two missing days per month, 1991–2020 base, vegetation
+  seasons to April 2021) are in the script's docstring. The declaration, the impact table and the summary bullet are
+  hand-written in `fiji_1997_text.html` with their sources linked; the build does not check them, so reread the sources
+  on refresh. NOAA STAR's vegetation-health series for Fiji was not usable (its country average is not Fiji's: NDVI near
+  0.03 and brightness temperature near 250 K in January).
