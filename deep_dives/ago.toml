@@ -70,6 +70,12 @@ head = "SEAS5, {issued}: the south's Nov–Mar outlook is about 1 in 3 on the dr
 note = "Rains start in October–November in the south; about {share_season}% of the year's rain falls in Nov–Mar. Driest third: {dry_names}; the driest is {top_dry} (1 in {top_dry_rp}). Wettest 10%: {wet_names}, and Angola as a whole. {rest_lbl} alone, without the observed November, is 1 in {rest_rp} in the south (r = {rest_r}). Return periods rank the forecast among past forecasts, not the rain to come; the most a {n_hind}-year record can show is 1 in {rp_cap}."
 
 [[sections]]
+id = "outlook"
+fig = "outlook"
+head = "In the south, the forecast gets drier towards the end of the rains: {late_lbl} is 1 in {late_rp} on the dry side, with moderate skill (r = {late_r})"
+note = "January to March are normally the wettest months. {late_lbl} brings {late_share}% of the year's rain, and {late_mar}% of that falls in March. November's forecast for {late_lbl} was 1 in {late_iss}. One very dry window is less rare than its return period: at least one of the four rainy-season windows was this dry in {any_dry} of the {n_fc} {issue_month} forecasts, this year's included."
+
+[[sections]]
 id = "months"
 fig = "months"
 head = "In the south, December to February is forecast near normal; the dry forecast is for March and April"
