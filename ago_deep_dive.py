@@ -69,17 +69,30 @@ TRIMESTERS = {"".join("JFMAMJJASOND"[(m + k) % 12] for k in range(3)): [(m + k) 
 WINDOWS: dict[str, list[int]] = {}   # the five trimesters an issuance reaches (leads 0–4); set by set_issued()
 
 
+ISSUE = {"month": 10}
+
+
 def set_issued(im: int) -> None:
+    ISSUE["month"] = im
     WINDOWS.clear()
     for lead in range(5):
         m0 = (im - 1 + lead) % 12
         code = next(c for c, ms in TRIMESTERS.items() if ms[0] == m0 + 1)
         WINDOWS[code] = TRIMESTERS[code]
-    if SEASON[0] != im and (SEASON[0] - im) % 12 > 1:
+    if (SEASON[0] - im) % 12 > 1 and not observed_months(im, SEASON):
         raise ValueError("the Nov–Mar season starts more than one month after the issuance")
+    if len(observed_months(im, SEASON)) == len(SEASON):
+        raise ValueError("the Nov–Mar season is over at this issuance")
 
 
-SEASON = [11, 12, 1, 2, 3]  # "the season": November–March, inside the October forecast and the core of the rains everywhere
+def observed_months(im: int, months: list[int]) -> list[int]:
+    """The months of a window that end before the issuance: they come from ERA5, the rest from SEAS5 (seas5-skill:
+    signed lead = (month − issue month) mod 12, minus 12 when above 6)."""
+    return [m for m in months if (m - im) % 12 > 6]
+
+
+SEASON = [11, 12, 1, 2, 3]  # "the season": November–March, the core of the rains everywhere
+ONI_AT_ISSUE = {10: "JAS", 11: "ASO", 12: "SON"}   # the latest three-month ONI complete at each issuance
 SEASON_LBL = "Nov–Mar"
 SEAS5_T = dict(sev_rp=3, vsev_rp=10, r_mod=0.3, r_high=0.5, rainy_share=0.15)   # seas5-skill viewer thresholds
 
@@ -88,9 +101,17 @@ def _span(m0: int, m1: int) -> str:
     return f"{MON[(m0 - 1) % 12]}–{MON[(m1 - 1) % 12]}"
 
 
+def issue_name() -> str:
+    return pd.Timestamp(2000, ISSUE["month"], 1).strftime("%B")
+
+
 def win_label(code: str) -> str:
     m = WINDOWS[code]
     return _span(m[0], m[-1])
+
+
+def win_label_code(code: str) -> str:
+    return _span(TRIMESTERS[code][0], TRIMESTERS[code][-1])
 
 
 def season_label(y: int) -> str:
@@ -149,12 +170,56 @@ def provinces() -> gpd.GeoDataFrame:
     return g.sort_values("lat", ascending=False).reset_index(drop=True)
 
 
+# Months the cached database extract does not have yet (tunnel down) are read from the same COGs the raster stats are made
+# from. Same zonal rule (pixels at 0.05°, centre inside the province): against the database, October 2026 SEAS5 and
+# August–September 2026 ERA5 differ by at most 0.016 mm/day.
+COGS = {"seas5": "seas5/monthly/processed/precip_em_i{issued:%Y-%m-%d}_lt{lead}.tif",
+        "era5": "era5/monthly/processed/precip_reanalysis_v{valid:%Y-%m-%d}.tif"}
+
+
+def _cog_means(blob: str) -> dict[str, float]:
+    import ocha_stratus as stratus
+    import rasterio
+    from rasterio.features import rasterize
+    raw = stratus.get_container_client(container_name="raster", stage="prod").get_blob_client(blob).download_blob().readall()
+    with rasterio.MemoryFile(raw) as mf, mf.open() as src:
+        win = rasterio.windows.from_bounds(10.5, -19.0, 25.0, -3.5, src.transform).round_offsets().round_lengths()
+        a, t = src.read(1, window=win, masked=True).astype("float64").filled(np.nan), src.window_transform(win)
+    k = max(1, round(t.a / 0.05))
+    a = np.repeat(np.repeat(a, k, 0), k, 1)
+    t = rasterio.Affine(t.a / k, 0, t.c, 0, t.e / k, t.f)
+    st = provinces()
+    polys = dict(zip(st.pcode, st.geometry)) | {"AO": st.union_all()}
+    return {pc: float(np.nanmean(a[rasterize([(g, 1)], out_shape=a.shape, transform=t, fill=0) == 1])) for pc, g in polys.items()}
+
+
+def _from_cogs(kind: str, months: list[pd.Timestamp]) -> pd.DataFrame:
+    """Province and national means for the given SEAS5 issuances or ERA5 months, cached one parquet per month."""
+    from concurrent.futures import ThreadPoolExecutor
+    out = []
+    for d in months:
+        p = CACHE / "from_cogs" / f"{kind}_{d:%Y-%m}.parquet"
+        if not p.exists():
+            leads = range(7) if kind == "seas5" else [0]
+            with ThreadPoolExecutor(7) as ex:
+                res = list(ex.map(lambda k: _cog_means(COGS[kind].format(issued=d, valid=d, lead=k)), leads))
+            rows = [dict(pcode=pc, adm_level=0 if pc == "AO" else 1, valid_date=d + pd.DateOffset(months=k), mean=v)
+                    | (dict(issued_date=d, leadtime=k) if kind == "seas5" else {}) for k, r in zip(leads, res) for pc, v in r.items()]
+            p.parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(rows).to_parquet(p, index=False)
+        out.append(pd.read_parquet(p))
+    return pd.concat(out, ignore_index=True) if out else pd.DataFrame()
+
+
 def era5_adm() -> pd.DataFrame:
-    """ERA5 monthly mean precipitation (mm/day) per province and nationally (team raster stats, prod)."""
+    """ERA5 monthly mean precipitation (mm/day) per province and nationally (team raster stats, prod), complete through the
+    month before the issuance the page is built on."""
     df = _db("era5_adm1", "select pcode, adm_level, valid_date, mean from public.era5 where iso3 = 'AGO' and adm_level in (0, 1)",
              "prod", 20)
     df["valid_date"] = pd.to_datetime(df["valid_date"])
-    return df
+    last = seas5_adm().issued_date.max() - pd.DateOffset(months=1)
+    gap = list(pd.date_range(df.valid_date.max() + pd.DateOffset(months=1), last, freq="MS"))
+    return pd.concat([df, _from_cogs("era5", gap)], ignore_index=True) if gap else df
 
 
 def seas5_adm() -> pd.DataFrame:
@@ -167,7 +232,8 @@ def seas5_adm() -> pd.DataFrame:
              "where iso3 = 'AGO' and adm_level in (0, 1)", "prod", 0 if stale else 3650)
     for c in ("issued_date", "valid_date"):
         df[c] = pd.to_datetime(df[c])
-    return df
+    gap = list(pd.date_range(df.issued_date.max() + pd.DateOffset(months=1), expected, freq="MS"))
+    return pd.concat([df, _from_cogs("seas5", gap)], ignore_index=True) if gap else df
 
 
 def oni() -> pd.DataFrame:
@@ -211,7 +277,7 @@ def oni_now() -> dict:
         raise ValueError(f"latest ONI {last.anom:+.2f}: 2026 is no longer a strong El Niño, reword the page")
     seas = ["DJF", "JFM", "FMA", "MAM", "AMJ", "MJJ", "JJA", "JAS", "ASO", "SON", "OND", "NDJ"]
     m0 = seas.index(last.seas)
-    return dict(oni_now=f"{last.anom:+.1f}", oni_seas=_span(m0, m0 + 2) if m0 else _span(12, 2), oni_jas=float(oni_season("JAS")[NOW]))
+    return dict(oni_now=f"{last.anom:+.1f}", oni_seas=_span(m0, m0 + 2) if m0 else _span(12, 2), oni_fit=f"{oni_season(ONI_AT_ISSUE[ISSUE['month']])[NOW]:+.1f}")
 
 
 # ---- rain grids ------------------------------------------------------------------------------------------------------
@@ -389,6 +455,8 @@ def asap_biomass(class_id: int) -> pd.DataFrame:
             p.write_text(r.text)
         elif not p.exists():
             raise ValueError(f"unexpected ASAP response: {r.text[:200]!r}")
+        else:
+            print(f"  (ASAP: no data served, {r.url[:90]}; using the cached extract)")
     a = pd.read_csv(p, dtype={"date": str})
     a["date"] = pd.to_datetime(a["date"], format="%Y%m%d")
     a.loc[a["value"] <= -999, "value"] = np.nan
@@ -467,20 +535,43 @@ def _seas5_pairs(issued_month: int, months: list[int]) -> dict[str, tuple[pd.Ser
     s = _group_series(s[s.issued_date.dt.month == issued_month].dropna(subset=["mean"]), ["issued_date", "valid_date"])
     e = _group_series(e.dropna(subset=["mean"]), ["valid_date"])
     first = months[0]
+    seen = observed_months(issued_month, months)
     out = {}
     for u in UNITS:
-        f = s[(s.pcode == u) & s.valid_date.dt.month.isin(months)]
-        n = f.groupby(f.issued_date.dt.year)["mean"].count()
-        f = f.groupby(f.issued_date.dt.year)["mean"].mean()[n == len(months)]
-        # season year = the year of the window's first month (the October issuance reaches forward only)
-        lead_first = (first - issued_month) % 12
-        f.index = f.index + ((issued_month - 1 + lead_first) // 12)
+        if seen:
+            f = _mixed(s[s.pcode == u], e[e.pcode == u], months, seen)
+        else:
+            f = s[(s.pcode == u) & s.valid_date.dt.month.isin(months)]
+            n = f.groupby(f.issued_date.dt.year)["mean"].count()
+            f = f.groupby(f.issued_date.dt.year)["mean"].mean()[n == len(months)]
+            # season year = the year of the window's first month (all of it ahead of the issuance here)
+            lead_first = (first - issued_month) % 12
+            f.index = f.index + ((issued_month - 1 + lead_first) // 12)
         o = e[(e.pcode == u) & e.valid_date.dt.month.isin(months)]
         sy = np.where(o.valid_date.dt.month >= first, o.valid_date.dt.year, o.valid_date.dt.year - 1)
         g = o.groupby(sy)["mean"]
         o = g.mean()[g.count() == len(months)]
         out[u] = (f, o)
     return out
+
+
+def _mixed(s: pd.DataFrame, e: pd.DataFrame, months: list[int], seen: list[int]) -> pd.Series:
+    """Window mean per season when the issuance falls inside it, as seas5-skill's aggregate_mixed_trimester: months before the
+    issuance from ERA5; each forecast month scaled to ERA5's mean and spread for that month (log space) first."""
+    def by_season(d: pd.DataFrame, m: int) -> pd.Series:
+        x = d[d.valid_date.dt.month == m]
+        return pd.Series(x["mean"].values, index=x.valid_date.dt.year.values - (0 if m >= months[0] else 1))
+    cols = {}
+    for m in months:
+        o = by_season(e, m)
+        if m in seen:
+            cols[m] = o
+            continue
+        f, ol = np.log1p(by_season(s, m).clip(lower=0)), np.log1p(o.clip(lower=0))
+        yrs = f.index.intersection(ol.index)
+        f = (f - f[yrs].mean()) / max(f[yrs].std(ddof=1), 1e-9) * ol[yrs].std(ddof=1) + ol[yrs].mean()
+        cols[m] = np.expm1(f).clip(lower=0)
+    return pd.DataFrame(cols).dropna().mean(axis=1)
 
 
 def _skill_stats(f: pd.Series, o: pd.Series) -> dict:
@@ -633,26 +724,49 @@ def fig_forecast(tab: dict[str, pd.DataFrame], rainy: pd.DataFrame, issued: str)
     _source(fig, f"ECMWF SEAS5, issued {issued}: where this year's ensemble-mean forecast ranks among the {n} hindcasts for the same "
                  f"months ({Y0}–{Y1}), by province, detrended and classed as in the team's seas5-skill viewer. Skill = hindcast "
                  "correlation with ERA5. Outside rainy season: the three months bring under 15% of the year's rain (ERA5). The "
-                 f"{SEASON_LBL} map is the five-month total and is shown for every province. Source: ECMWF SEAS5 and ERA5, team "
+                 f"{SEASON_LBL} map covers the five months together" + (f" ({', '.join(MONTH_LBL[m] for m in observed_months(ISSUE['month'], SEASON))} "
+                 "observed, the rest forecast)" if observed_months(ISSUE["month"], SEASON) else "") + " and is shown for every province. Source: ECMWF SEAS5 and ERA5, team "
                  "admin-1 statistics.", y=-0.07)
     return _save(fig, "forecast")
 
 
-MONTH_LBL = {11: "Nov", 12: "Dec", 1: "Jan", 2: "Feb", 3: "Mar"}
+MONTH_LBL = {11: "Nov", 12: "Dec", 1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr"}
+
+
+def observed_pct(u: str, months: list[int]) -> float:
+    """Percentile of this year's observed ERA5 rain among the earlier years, treated as a forecast is (log, detrended on the
+    earlier years), as seas5-skill's observed_trimester_stats."""
+    e = _group_series(era5_adm().dropna(subset=["mean"]), ["valid_date"])
+    o = e[(e.pcode == u) & e.valid_date.dt.month.isin(months)].groupby(lambda i: e.valid_date[i].year)["mean"].mean()
+    x = np.log1p(o.clip(lower=0))
+    h = x.loc[Y0:NOW - 1]
+    b, a = np.polyfit(h.index.values.astype(float), h.values, 1)
+    h, cur = h - b * h.index.values, x[NOW] - b * NOW
+    return 100.0 * float((h <= cur).sum()) / len(h)
+
+
+MONTHS_SHOWN = SEASON + [4]
 
 
 def seas5_months(issued_month: int) -> pd.DataFrame:
-    """Forecast percentile (rank among the hindcasts, same method) of each single month of the season, per unit."""
-    return pd.DataFrame({m: {u: _skill_stats(f, o)["pct"] for u, (f, o) in _seas5_pairs(issued_month, [m]).items()}
-                         for m in SEASON})
+    """Percentile of each single month, November to April, per unit: observed (ERA5) before the issuance, forecast after."""
+    seen = observed_months(issued_month, MONTHS_SHOWN)
+    out = {}
+    for m in MONTHS_SHOWN:
+        if m in seen:
+            out[m] = {u: observed_pct(u, [m]) for u in UNITS}
+        else:
+            out[m] = {u: _skill_stats(f, o)["pct"] for u, (f, o) in _seas5_pairs(issued_month, [m]).items()}
+    return pd.DataFrame(out)
 
 
 def fig_months(tab: dict[str, pd.DataFrame], months: pd.DataFrame, issued: str) -> Path:
     """Forecast rank by single month, by the three-month windows inside the season, and for the season, per unit."""
     units = list(provinces().pcode) + list(GROUPS) + ["AO"]
-    tris = [w for w, ms in WINDOWS.items() if set(ms) <= set(SEASON)]
-    cols = [(MONTH_LBL[m], months[m]) for m in SEASON] + [(None, None)] + [(win_label(w), tab[w]["pct"]) for w in tris] \
-        + [(None, None), (SEASON_LBL, tab["season"]["pct"])]
+    seen = observed_months(ISSUE["month"], MONTHS_SHOWN)
+    tris = [w for w, ms in WINDOWS.items() if set(ms) <= set(MONTHS_SHOWN)]
+    cols = [(MONTH_LBL[m] + ("\nobserved" if m in seen else ""), months[m]) for m in MONTHS_SHOWN] + [(None, None)] + [(win_label(w), tab[w]["pct"]) for w in tris] \
+        + [(None, None), (SEASON_LBL + ("\nseason" if seen else ""), tab["season"]["pct"])]
     fig, ax = plt.subplots(figsize=(7.2, 0.25 * len(units) + 1.3))
     for j, (lab, ser) in enumerate(cols):
         if ser is None:
@@ -674,126 +788,65 @@ def fig_months(tab: dict[str, pd.DataFrame], months: pd.DataFrame, issued: str) 
     ax.tick_params(length=0)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    ax.set_title(f"SEAS5 {issued}: percentile among the {int(tab['season']['n'].iloc[0])} past October forecasts",
+    ax.set_title(f"SEAS5 {issued}: percentile among the {int(tab['season']['n'].iloc[0])} past {issue_name()} forecasts",
                  fontsize=9, loc="left", pad=22)
     handles = [Patch(color=SEAS5_FILL[k], label=l) for k, l in
                [("vsev_dry", "driest 10%"), ("sev_dry", "driest third"), ("none", "middle"), ("sev_wet", "wettest third"),
                 ("vsev_wet", "wettest 10%")]]
     ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0, -0.005), ncol=5, frameon=False, fontsize=7.5,
               handlelength=1.2, columnspacing=1.2)
-    _source(fig, "0 = drier than every past forecast for the same months, 100 = wetter than every one; same method as the "
+    seen_txt = (f"{' and '.join(MONTH_LBL[m] for m in seen)}: observed, ERA5 against {Y0}–{NOW - 1}; {SEASON_LBL}: those months "
+                "observed, the rest forecast. ") if seen else ""
+    _source(fig, seen_txt + "0 = drier than every past forecast for the same months, 100 = wetter than every one; same method as the "
                  "maps (log-transformed, scaled to ERA5, detrended). Colour comes from the rank alone, whatever the skill; "
-                 "skill, and the cross-hatch for low skill, are on the maps above. Three-month columns: the same numbers as the "
-                 "seas5-skill viewer for every province it shows. Source: ECMWF SEAS5 and ERA5, team admin-1 statistics.", y=0.06, width=120)
+                 "skill, and the cross-hatch for low skill, are on the maps above. Source: ECMWF SEAS5 and ERA5, team admin-1 statistics.", y=0.06, width=120)
     return _save(fig, "months")
 
 
 # ---- 2. rain so far --------------------------------------------------------------------------------------------------
-PENTAD_DIR = CACHE / "chirps_pentads"
-
-
-PENTAD_URL = {"final": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/pentads/africa/tifs/chirps-v3.0.{y}.10.{p}.tif",
-              "prelim": "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/prelim/pentads/africa/tifs/chirps-v3.0.{y}.10.{p}.tif"}
-
-
-def _pentad(y: int, p: int, prelim: bool) -> bool:
-    """One October pentad cut to the Angola box and cached as npz; preliminary files are re-fetched once a day (CHC revises
-    them). False when CHC does not have it yet."""
-    import rasterio
-    f = PENTAD_DIR / f"{y}_{p}.npz"
-    if f.exists() and not (prelim and _stale(f, 1)):
-        return True
-    for attempt in range(3):   # CHC drops the odd request
-        try:
-            r = requests.get(PENTAD_URL["prelim" if prelim else "final"].format(y=y, p=p), timeout=300)
-        except requests.RequestException:
-            continue
-        if r.status_code == 404:
-            return f.exists()
-        if r.status_code == 200 and r.content[:4] in (b"II*\x00", b"MM\x00*"):
-            break
-    else:
-        return f.exists()
-    with rasterio.MemoryFile(r.content) as mf, mf.open() as src:
-        win = rasterio.windows.from_bounds(11.0, -18.5, 24.5, -4.0, src.transform).round_offsets().round_lengths()
-        a = src.read(1, window=win).astype("float32")
-        t = src.window_transform(win)
-    a[a < 0] = np.nan
-    PENTAD_DIR.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(f, data=a, transform=np.array(t)[:6])
-    return True
-
-
-def october_to_date(cube: xr.DataArray) -> tuple[pd.DataFrame, int]:
-    """1 October to the latest CHIRPS v3 pentad of October 2026 (preliminary) per unit, and the same pentads 1981–2025
-    (final)."""
-    npent = 0
-    for p in range(1, 7):
-        if not _pentad(NOW, p, prelim=True):
-            break
-        npent = p
-    if npent == 0:
-        raise ValueError("no October 2026 CHIRPS pentads yet")
-    for y in range(Y0, NOW):
-        for p in range(1, npent + 1):
-            if not _pentad(y, p, prelim=False):
-                raise ValueError(f"CHIRPS final pentad {y}-10-{p} not available")
-    years = {}
-    for f in sorted(PENTAD_DIR.glob("*_*.npz")):
-        y, p = (int(x) for x in f.stem.split("_"))
-        years.setdefault(y, {})[p] = f
-    out = {}
-    w = _weights(cube, unit_polygons())
-    for y, ps in sorted(years.items()):
-        if any(p not in ps for p in range(1, npent + 1)):
-            continue
-        tot = None
-        for p in range(1, npent + 1):
-            z = np.load(ps[p])
-            t = z["transform"]
-            a = z["data"]
-            lat = t[5] + t[4] * (np.arange(a.shape[0]) + 0.5)
-            lon = t[2] + t[0] * (np.arange(a.shape[1]) + 0.5)
-            tot = a if tot is None else tot + a
-        mean, frac = _to_cube_grid(tot, lat, lon, cube.to_dataset(name="precip"))
-        v = mean.where(frac > 0).sortby("lat").values[None]
-        out[y] = {u: float(_area_mean(v, wu)[0]) for u, wu in w.items()}
-    return pd.DataFrame(out).T, npent
-
-
 EARLY_MM = 40
 
 
-def so_far(mon: pd.DataFrame, cube: xr.DataArray) -> dict:
-    """Rain since 1 September 2026 (CHIRPS final September + prelim October to date) against the same dates since 1981,
-    and the last full season."""
-    octd, npent = october_to_date(cube)
-    sep = mon[mon.index.month == 9].copy()
-    sep.index = sep.index.year
-    tot = (sep.reindex(octd.index) + octd).dropna(how="all")
-    if NOW not in tot.index or tot.loc[NOW].isna().any():
-        raise ValueError("September 2026 CHIRPS missing")
-    normal = tot.loc[1991:2020].mean()
-    share = tot.loc[NOW] / normal * 100
-    rank = pct_rank(tot, NOW)
-    # under 40 mm normally falls on these dates: before the rains, percentages of so little mean little; left out
-    early = normal < EARLY_MM
+def era5_monthly() -> pd.DataFrame:
+    """ERA5 monthly totals (mm) per province, group and nationally, from the team's admin statistics."""
+    e = _group_series(era5_adm().dropna(subset=["mean"]), ["valid_date"]).pivot(index="valid_date", columns="pcode", values="mean")
+    return e.mul(e.index.days_in_month, axis=0)
+
+
+def so_far(mon: pd.DataFrame) -> dict:
+    """Rain from 1 September 2026 to the end of the month before the issuance against the same months since 1981, in CHIRPS
+    (final) and ERA5; and the last full season (CHIRPS)."""
+    months = list(range(9, ISSUE["month"]))
+    out: dict = {}
+    for key, m in (("", mon), ("era_", era5_monthly())):
+        tot = season_totals(m, months)
+        if NOW not in tot.index or tot.loc[NOW].isna().any():
+            raise ValueError(f"{'ERA5' if key else 'CHIRPS'} not complete for September to the month before the issuance")
+        out |= {f"{key}share": tot.loc[NOW] / tot.loc[1991:2020].mean() * 100, f"{key}rank": pct_rank(tot, NOW),
+                f"{key}rp": rp_dry(tot, NOW)}
+        if not key:
+            out["normal"] = tot.loc[1991:2020].mean()
+    # under 40 mm normally falls on these dates: percentages of so little mean little; left out
+    out["early"] = out["normal"] < EARLY_MM
+    end = pd.Timestamp(NOW, months[-1], 1) + pd.offsets.MonthEnd(0)
+    out |= dict(end=f"{end.day} {end:%b}", end_long=f"{end.day} {end:%B}")
     last = season_totals(mon, SEASON)
-    return dict(share=share, rank=rank, rp=rp_dry(tot, NOW), early=early, normal=normal, end_day=31 if npent == 6 else 5 * npent,
-                last_rank=pct_rank(last, NOW - 1, Y0, Y1 - 1), last_share=last.loc[NOW - 1] / last.loc[1991:2020].mean() * 100,
-                last_rp=rp_dry(last, NOW - 1, Y0, Y1 - 1))
+    return out | dict(last_rank=pct_rank(last, NOW - 1, Y0, Y1 - 1), last_share=last.loc[NOW - 1] / last.loc[1991:2020].mean() * 100,
+                      last_rp=rp_dry(last, NOW - 1, Y0, Y1 - 1))
 
 
 def fig_now(sf: dict, veg: pd.DataFrame) -> Path:
     st = provinces()
-    fig, axes = plt.subplots(1, 3, figsize=(12, 4.4))
+    fig, axes = plt.subplots(1, 4, figsize=(15.5, 4.4))
     bounds = [0, 25, 50, 75, 90, 110, 125, 150, 300]
     cmap = mcolors.ListedColormap(["#7a4a12", "#b77a35", "#e2c48e", "#efe3cc", "#f0efec", "#cfe0f5", "#9ec5f4", "#3987e5"])
     norm = mcolors.BoundaryNorm(bounds, cmap.N)
     panels = [(axes[0], sf["last_share"], None, f"Last season, {SEASON_LBL} {season_label(NOW - 1)}\n% of normal (rank in brackets)",
                sf["last_rank"]),
-              (axes[1], sf["share"], sf["early"], f"This season so far: 1 Sep – {sf['end_day']} Oct 2026\n% of normal (rank in brackets)",
-               sf["rank"])]
+              (axes[1], sf["share"], sf["early"], f"This season so far, CHIRPS: 1 Sep – {sf['end']} 2026\n% of normal (rank in brackets)",
+               sf["rank"]),
+              (axes[2], sf["era_share"], None, f"This season so far, ERA5: 1 Sep – {sf['end']} 2026\n% of normal (rank in brackets)",
+               sf["era_rank"])]
     for ax, val, early, title, rank in panels:
         g = st.assign(v=st.pcode.map(val), r=st.pcode.map(rank))
         g.plot(ax=ax, column="v", cmap=cmap, norm=norm, edgecolor="none")
@@ -808,7 +861,7 @@ def fig_now(sf: dict, veg: pd.DataFrame) -> Path:
             ax.text(pt.x, pt.y, f"{r.v:.0f}%\n({r.r:.0f})", fontsize=6.3, ha="center", va="center", color=TEXT)
         ax.set_title(title, fontsize=9)
     # vegetation: latest ASAP biomass on cropland
-    ax = axes[2]
+    ax = axes[3]
     g = st.assign(v=st.pcode.map(veg["value"]))
     vb = [-3, -1.5, -1, -0.5, 0.5, 1, 1.5, 3]
     vc = mcolors.ListedColormap(["#7a4a12", "#b77a35", "#e2c48e", "#f0efec", "#bfe0c4", "#7fbf8a", "#2e8b57"])
@@ -818,21 +871,21 @@ def fig_now(sf: dict, veg: pd.DataFrame) -> Path:
         pt = r.geometry.representative_point()
         ax.text(pt.x, pt.y, f"{r.v:+.1f}", fontsize=6.3, ha="center", va="center", color=TEXT)
     ax.set_title(f"Crop biomass, end of last season\n(ASAP zFPARc, {veg['date'].iloc[0]:%d %b %Y})", fontsize=9)
-    cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=axes[:2], orientation="horizontal", fraction=0.04, pad=0.02,
+    cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=axes[:3], orientation="horizontal", fraction=0.04, pad=0.02,
                       aspect=50)
     cb.set_ticks(bounds[1:-1])
     cb.set_label("% of the 1991–2020 normal for the same dates", fontsize=8)
     cb.ax.tick_params(labelsize=7.5)
-    cb2 = fig.colorbar(plt.cm.ScalarMappable(norm=mcolors.BoundaryNorm(vb, vc.N), cmap=vc), ax=axes[2], orientation="horizontal",
+    cb2 = fig.colorbar(plt.cm.ScalarMappable(norm=mcolors.BoundaryNorm(vb, vc.N), cmap=vc), ax=axes[3], orientation="horizontal",
                        fraction=0.04, pad=0.02)
     cb2.set_ticks(vb[1:-1])
     cb2.set_label("z-score (below −1: ASAP warning level)", fontsize=8)
     cb2.ax.tick_params(labelsize=7.5)
-    DRY = Patch(facecolor="#ffffff", hatch="////", edgecolor="#c9c8c2", lw=0, label=f"rains not started\n(normal under\n{EARLY_MM} mm)")
+    DRY = Patch(facecolor="#ffffff", hatch="////", edgecolor="#c9c8c2", lw=0, label=f"not judged:\nnormal under\n{EARLY_MM} mm")
     axes[1].legend(handles=[DRY], loc="upper right", bbox_to_anchor=(1.02, 1.0), fontsize=6.8, frameon=False,
                    handlelength=1.5)
-    _source(fig, f"Rank = percentile among the past seasons ({Y0}–{NOW - 1}; {Y0}–{NOW - 2} for last season) for the same dates (0 = driest). CHIRPS v3: final through September, "
-                 f"preliminary pentads for 1–{sf['end_day']} October 2026; same pentads in past years. Biomass: JRC ASAP cumulative "
+    _source(fig, f"Rank = percentile among the past seasons ({Y0}–{NOW - 1}; {Y0}–{NOW - 2} for last season) for the same dates (0 = driest). CHIRPS v3 final; ERA5 from the "
+                 f"team's admin-1 statistics. Biomass: JRC ASAP cumulative "
                  "FPAR anomaly over cropland during the growing cycle, GAUL admin-1.", y=-0.06, width=180)
     return _save(fig, "now")
 
@@ -955,7 +1008,7 @@ def clim_pos(ref: pd.Series, x: float) -> float:
 
 
 def fig_strong(ss: dict[str, dict], tot: pd.DataFrame, ph: pd.DataFrame, issued: str) -> tuple[Path, dict]:
-    """Left: the October SEAS5 forecast of the season in past strong El Niño years and now; right: the rain that came."""
+    """Left: the SEAS5 forecast of the season in past strong El Niño years and now; right: the rain that came."""
     strong = phase_years(ph, "nino", True)
     units = list(provinces().pcode) + list(GROUPS) + ["AO"]
     fig, axes = plt.subplots(1, 3, figsize=(12.5, 0.27 * len(units) + 1.6), sharey=True,
@@ -973,8 +1026,8 @@ def fig_strong(ss: dict[str, dict], tot: pd.DataFrame, ph: pd.DataFrame, issued:
         for yr in strong:
             op = 100 * clim_pos(t.loc[1991:2020], t.loc[yr])
             axes[1].scatter(op, yi, marker=markers[yr], s=22, facecolor="none", edgecolor=STRONG_C, lw=0.9, zorder=3)
-    for ax, title in ((axes[0], f"October SEAS5 forecast of {SEASON_LBL}\n(rank among forecasts, %)"),
-                      (axes[1], f"{SEASON_LBL} rain that followed\n(CHIRPS, position in 1991–2020, %)")):
+    for ax, title in ((axes[0], f"{issue_name()} SEAS5 forecast of {SEASON_LBL}\n(rank among forecasts, %)"),
+                      (axes[1], f"{SEASON_LBL} rain in those seasons\n(CHIRPS, position in 1991–2020, %)")):
         ax.axvspan(0, 100 / 3, color="#f6ebcb", zorder=0)
         ax.axvspan(200 / 3, 100, color="#e3eef9", zorder=0)
         ax.set_xlim(-2, 102)
@@ -988,9 +1041,11 @@ def fig_strong(ss: dict[str, dict], tot: pd.DataFrame, ph: pd.DataFrame, issued:
     for lab, u in zip(axes[0].get_yticklabels(), units):
         if u in GROUPS or u == "AO":
             lab.set_fontweight("bold")
-    # right: the 2026 forecast anomaly and the part SEAS5's hindcasts associate with the July–September ONI
+    # right: the 2026 forecast anomaly and the part SEAS5's hindcasts associate with the ONI at the issuance
     ax = axes[2]
-    oj = oni_season("JAS")
+    oni_code = ONI_AT_ISSUE[ISSUE["month"]]
+    oni_lbl = win_label_code(oni_code)
+    oj = oni_season(oni_code)
     parts = {}
     for yi, u in zip(y, units):
         s = ss[u]
@@ -1008,16 +1063,16 @@ def fig_strong(ss: dict[str, dict], tot: pd.DataFrame, ph: pd.DataFrame, issued:
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
     ax.grid(axis="x", color=GRID, lw=0.5)
-    ax.legend(handles=[Patch(color="#5e6a6b", label="2026 forecast"), Patch(color=NINO_C, label=f"ENSO part (JAS ONI {oj[NOW]:+.1f})")],
-              fontsize=7, loc="lower left", frameon=False)
+    ax.legend(handles=[Patch(color="#5e6a6b", label="2026 forecast"), Patch(color=NINO_C, label=f"ENSO part ({oni_code} ONI {oj[NOW]:+.1f})")],
+              fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.04), ncols=2, frameon=False)
     h = [Line2D([], [], marker=markers[yr], ls="", mfc="none", mec=STRONG_C, label=season_label(yr)) for yr in strong]
     h.append(Line2D([], [], marker="*", ls="", color=NOW_C, ms=10, label=f"{season_label(NOW)} (forecast)"))
     fig.legend(handles=h, fontsize=7.5, loc="lower center", bbox_to_anchor=(0.45, 0.0), frameon=False, ncols=len(h))
     fig.subplots_adjust(wspace=0.08, top=0.9, bottom=0.1)
-    _source(fig, f"Strong El Niño = Sep–Nov ONI ≥ +1.5 °C. Shading: driest third (sand), wettest third (blue). Left: October "
+    _source(fig, f"Strong El Niño = Sep–Nov ONI ≥ +1.5 °C. Shading: driest third (sand), wettest third (blue). Left: {issue_name()} "
                  f"issuances, detrended as in the seas5-skill viewer, ranked among {Y0}–{Y1}. Right: forecast z-score of the "
                  f"{season_label(NOW)} season ({issued}) and a straight-line fit of the {Y0}–{Y1} hindcast z-scores on the "
-                 f"Jul–Sep ONI evaluated at {oj[NOW]:+.2f} °C, above any year in the hindcast record "
+                 f"{oni_lbl} ONI evaluated at {oj[NOW]:+.2f} °C, above any year in the hindcast record "
                  f"(max {oj.loc[Y0:Y1].max():+.2f}): an extrapolation.", y=0.0, width=185)
     return _save(fig, "strong"), parts
 
@@ -1087,7 +1142,7 @@ def fig_record(tot: pd.DataFrame, veg_season: pd.DataFrame, ph: pd.DataFrame, cf
 
 def fig_fews(fews: dict, pop: pd.DataFrame) -> Path:
     st = provinces()
-    order = [sc for sc in ("CS", "ML2") if sc in fews["picks"]]
+    order = [sc for sc in ("ML1", "ML2") if sc in fews["picks"]]
     fig, axes = plt.subplots(1, len(order), figsize=(4.6 * len(order), 4.8))
     gdf = fews["gdf"].to_crs(st.crs)
     for ax, sc in zip(np.atleast_1d(axes), order):
@@ -1116,11 +1171,21 @@ def fig_fews(fews: dict, pop: pd.DataFrame) -> Path:
 # --------------------------------------------------------------------------- #
 # Table
 # --------------------------------------------------------------------------- #
+def ordinal(x: float) -> str:
+    n = round(x)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def rp_txt(x: float) -> str:
+    """Return period in words: one decimal below 10 (1 in 3.5), none above."""
+    return f"{x:.1f}".removesuffix(".0") if x < 9.95 else f"{x:.0f}"
+
+
 def _fmt_rp(row) -> str:
-    return f"1 in {row.rp_dry:.0f} dry" if row.pct < 50 else f"1 in {row.rp_wet:.0f} wet"
+    return f"1 in {rp_txt(row.rp_dry)} dry" if row.pct < 50 else f"1 in {rp_txt(row.rp_wet)} wet"
 
 
-def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, parts: dict, fews_max: pd.Series) -> str:
+def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, parts: dict, fews_max: pd.Series, fews_win: str) -> str:
     units = list(provinces().pcode) + list(GROUPS) + ["AO"]
     t = tab["season"]
     head = ("<tr><th>Province</th>"
@@ -1128,14 +1193,14 @@ def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, par
             "<th class='num'>2026 forecast (SD) / ENSO part<br>(hindcast r with ONI)</th>"
             "<th class='num'>El Niño seasons<br>driest / wettest third</th><th class='num'>Rain–ONI r</th>"
             f"<th class='num'>{SEASON_LBL} {season_label(NOW - 1)}<br>% of normal</th>"
-            f"<th class='num'>1 Sep–{sf['end_day']} Oct 2026<br>% of normal</th>"
-            "<th>FEWS NET highest phase<br>Oct 2026–Jan 2027</th></tr>")
+            f"<th class='num'>1 Sep–{sf['end']} 2026, % of normal<br>CHIRPS / ERA5</th>"
+            f"<th>FEWS NET highest phase<br>{fews_win}</th></tr>")
     rows = []
     for u in units:
         r, e, p = t.loc[u], en.loc[u], parts[u]
         cls = ' class="hl"' if u in GROUPS or u == "AO" else ""
         early = bool(sf["early"].get(u, False))
-        so = "—" if early else f"{sf['share'][u]:.0f}%"
+        so = f"{'—' if early else format(sf['share'][u], '.0f') + '%'} / {sf['era_share'][u]:.0f}%"
         rows.append(f"<tr{cls}><td>{html.escape(unit_name(u))}</td><td class='num'>{_fmt_rp(r)}</td>"
                     + (f"<td class='num' style='color:#9aa3ad'>{r.r:.2f} (low)</td>" if r.r < SEAS5_T["r_mod"]
                        else f"<td class='num'>{r.r:.2f}</td>")
@@ -1148,9 +1213,9 @@ def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, par
 
 
 def fews_by_province(fews: dict) -> pd.Series:
-    """Highest FEWS NET phase (ML2) among the units covering at least 10% of each province or group."""
+    """Highest FEWS NET phase (near-term projection, ML1) among the units covering at least 10% of each province or group."""
     st = unit_polygons()
-    pk = fews["picks"]["ML2"]
+    pk = fews["picks"]["ML1"]
     g = fews["gdf"].to_crs(st.crs).assign(phase=lambda d: d.fnid.map(pk["phase"])).dropna(subset=["phase"])
     eq = "ESRI:102022"
     gi = gpd.overlay(st.to_crs(eq)[["pcode", "geometry"]], g.to_crs(eq)[["fnid", "phase", "geometry"]], how="intersection")
@@ -1188,11 +1253,10 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     im = int(spec.get("issued_month", 10))
     ph = phases()
     mon = prov_monthly("chirps_v3")
-    cube = rain("chirps_v3")
     v: dict = {}
     f: dict = {}
-    v |= oni_now()
     set_issued(im)
+    v |= oni_now()
     s5 = seas5_adm()
     issued_ts = s5[s5.issued_date.dt.month == im].issued_date.max()
     issued = f"{issued_ts:%B %Y}"
@@ -1201,7 +1265,7 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     f["forecast"] = fig_forecast(tab, rainy, issued)
     mo = seas5_months(im)
     f["months"] = fig_months(tab, mo, issued)
-    sf = so_far(mon, cube)
+    sf = so_far(mon)
     a = asap_biomass(1)
     # end of last season = last dekad of April 2026, kept beside the latest dekad
     eos = a[(a.date.dt.month == 4) & (a.date.dt.day == 21)]
@@ -1244,36 +1308,39 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     fews = fews_classes()
     f["fews"] = fig_fews(fews, pop)
     fmax = fews_by_province(fews)
-    table = province_table(tab, en, sf, parts, fmax)
+    ml1, ml2 = fews["picks"]["ML1"], fews["picks"]["ML2"]
+    def fwin(pk):
+        a_, b_ = pd.Timestamp(pk["start"]), pd.Timestamp(pk["end"])
+        return f"{a_:%B %Y}–{b_:%B %Y}" if a_.year != b_.year else f"{a_:%B}–{b_:%B %Y}"
+    fews_win, fews_win2 = fwin(ml1), fwin(ml2)
+    table = province_table(tab, en, sf, parts, fmax, fews_win)
     # ---- values for the narrative, with guards ------------------------------------------------------------------------
     S = tab["season"]
     sk = spec["headline_group"]
     s = S.loc[sk]
     nino_cerf = cf[cf.sy.map(lambda y: ph.phase.get(y) == "nino")]
     nina_cerf = cf[cf.sy.map(lambda y: ph.phase.get(y) == "nina")]
-    ml2 = fews["picks"]["ML2"]
-    n3 = sum(1 for p in ml2["phase"].values() if p >= 3)
+    n3 = sum(1 for p in ml1["phase"].values() if p >= 3)
+    if any(p >= 3 for p in ml2["phase"].values()) or n3 == 0:
+        raise ValueError("FEWS NET: Phase 3 no longer only in the near-term window: reword the food-security headline")
     latest_pk = pop[(pop.scenario_name == "Peak Needs")].sort_values("reporting_date").iloc[-1]
     cs = pop[(pop.scenario_name == "Current Situation")].sort_values("reporting_date").iloc[-1]
     wet = [u for u in provinces().pcode if S.loc[u, "pct"] >= 90]
-    dry = [u for u in provinces().pcode if S.loc[u, "pct"] <= 10]
+    dry = [u for u in provinces().pcode if S.loc[u, "pct"] <= 100 / 3]
     hp = parts[sk]
     v |= dict(
-        issued=issued, fc_year=int(s.year), n_hind=int(s.n), hl_label=GROUPS[sk]["label"],
-        hl_rp=f"{s.rp_dry:.0f}", hl_pct=f"{s.pct:.0f}", hl_r=f"{s.r:.2f}",
-        hl_z=f"{hp['z']:+.1f}", hl_enso=f"{hp['enso']:+.1f}",
+        issued=issued, issue_month=issue_name(), fc_year=int(s.year), n_hind=int(s.n), hl_label=GROUPS[sk]["label"],
+        hl_rp=rp_txt(s.rp_dry), hl_pct=f"{s.pct:.0f}", hl_r=f"{s.r:.2f}",
+        hl_z=f"{hp['z']:+.1f}",
         n_dry=len(dry), dry_names=", ".join(unit_name(u) for u in dry), n_wet=len(wet), wet_names=", ".join(unit_name(u) for u in wet),
-        nat_pct=f"{S.loc['AO', 'pct']:.0f}",
-        dry_r_lo=f"{S.loc[dry, 'r'].min():.2f}", dry_r_hi=f"{S.loc[dry, 'r'].max():.2f}",
-        wet_r_lo=f"{S.loc[wet, 'r'].min():.2f}", wet_r_hi=f"{S.loc[wet, 'r'].max():.2f}",
-        raw_driest=int(S.loc[dry, "raw_driest"].sum()),
-        so_end=sf["end_day"], last_season=season_label(NOW - 1),
+        
+        so_end=sf["end_long"], fews_win=fews_win, last_season=season_label(NOW - 1),
         n_cerf=len(cf), n_cerf_nino=len(nino_cerf), n_cerf_nina=len(nina_cerf),
         cerf_nino_seasons=", ".join(season_label(y) + (f" ({n})" if n > 1 else "") for y, n in nino_cerf.sy.value_counts().sort_index().items()),
         cerf_nina_seasons=", ".join(season_label(y) + (f" ({n})" if n > 1 else "") for y, n in nina_cerf.sy.value_counts().sort_index().items()),
         n_cerf_nino_seasons=nino_cerf.sy.nunique(), n_cerf_nina_seasons=nina_cerf.sy.nunique(),
         fews_peak_round=f"{latest_pk.reporting_date:%B %Y}",
-        fews_n3=n3, fews_units=len(ml2["phase"]), fews_round=f"{pd.Timestamp(ml2['round'] + '-01'):%B %Y}",
+        fews_n3=n3, fews_win2=fews_win2, fews_units=len(ml1["phase"]), fews_round=f"{pd.Timestamp(ml2['round'] + '-01'):%B %Y}",
         fews_peak=latest_pk.description.replace(" - ", "–"), fews_peak_win=f"{latest_pk.projection_start:%b %Y} – {latest_pk.projection_end:%b %Y}",
         fews_cs=cs.description.replace(" - ", "–"), fews_cs_month=f"{cs.projection_start:%B %Y}",
         strong_years=", ".join(season_label(y) for y in phase_years(ph, "nino", True)),
@@ -1282,14 +1349,12 @@ def analyse(spec: dict) -> tuple[dict, dict]:
         hl_nino_dry=int(en.loc[sk, "nino_dry"]), hl_nino_wet=int(en.loc[sk, "nino_wet"]), n_nino=int(en.loc[sk, "n_nino"]),
         hl_en_r=f"{en.loc[sk, 'r']:+.2f}",
     )
-    # guards: the headlines below were written against this pattern
-    if s.pct > 10 or s.r >= SEAS5_T["r_mod"] + 0.15:
-        raise ValueError(f"{sk}: the season forecast is no longer among the driest 10% with low skill: reword the forecast lines")
-    if not wet or not dry:
-        raise ValueError("the forecast no longer splits into a dry south and a wet north: reword")
-    if hp["enso"] >= 0 or abs(hp["enso"]) >= abs(hp["z"]):
-        raise ValueError("the ENSO part is no longer a minority share of the south's dry forecast: reword")
-    v["hl_enso_share"] = f"{hp['enso'] / hp['z'] * 100:.0f}"
+    # guards: the headlines were written against this pattern
+    if not 3 <= s.rp_dry < 4.5 or s.r < SEAS5_T["r_mod"]:
+        raise ValueError(f"{sk}: Nov–Mar is no longer about 1 in 3 to 1 in 4 with some skill: reword the first tile, the forecast "
+                         "headline and [assessment] one_line")
+    if not wet or not dry or not set(dry) <= set(GROUPS[sk]["pcodes"]):
+        raise ValueError("the outlook no longer splits into a dry south and a wet north: reword")
     started = [u for u in provinces().pcode if not bool(sf["early"][u])]
     ipcv = ip3.set_index(pd.to_datetime(ip3.analysis_date).dt.year)["value"]
     v |= dict(rp_cap=f"{s.n + 1:.0f}", last_south=f"{sf['last_share'][sk]:.0f}",
@@ -1300,21 +1365,15 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     v |= dict(dry_r_med=f"{S.loc[dry, 'r'].median():.2f}", wet_r_med=f"{S.loc[wet, 'r'].median():.2f}",
               nino_dry_by=", ".join(f"{unit_name(u)} {int(en.loc[u, 'nino_dry'])}" for u in sorted(south, key=lambda u: -en.loc[u, 'nino_dry'])),
               hl_r2=f"{en.loc[sk, 'r'] ** 2 * 100:.0f}")
-    # past strong El Niño years: October forecast and outcome for the headline group, by province
+    # past strong El Niño years: outcome for the headline group
     strong = phase_years(ph, "nino", True)
-    def fpct(u, yr):
-        h = ss[u]["f"].loc[ss[u]["hist"]]
-        return 100 * (h <= h.loc[yr]).sum() / len(h)
     tt = tot.loc[Y0:Y1]
     opct = {yr: 100 * clim_pos(tot[sk].loc[1991:2020], tot.loc[yr, sk]) for yr in strong}
     if sum(o <= 100 / 3 for o in opct.values()) != int(en.loc[sk, "strong_dry"]):
         raise ValueError("strong El Niño driest-third count disagrees with the tercile count")
     v |= dict(n_strong=len(strong), strong_out_dry=sum(o <= 100 / 3 for o in opct.values()),
               strong_out_dry_years=", ".join(season_label(y) for y, o in opct.items() if o <= 100 / 3),
-              unlike=", ".join(unit_name(u) for u in south if min(fpct(u, yr) for yr in strong) > 100 / 3),
-              alike=", ".join(unit_name(u) for u in south if min(fpct(u, yr) for yr in strong) <= 10),
-              alike_years=", ".join(season_label(yr) for yr in strong if all(fpct(u, yr) <= 10 for u in south
-                                                                              if min(fpct(u, y2) for y2 in strong) <= 10)))
+              )
     # the headline group's driest seasons and their phases
     d5 = tt[sk].nsmallest(5)
     v |= dict(driest5=", ".join(f"{season_label(y)} ({ {'nino': 'El Niño', 'nina': 'La Niña', 'neutral': 'neutral'}[ph.phase[y]]})"
@@ -1327,43 +1386,38 @@ def analyse(spec: dict) -> tuple[dict, dict]:
               fews_p3_prov=", ".join(unit_name(u) for u in provinces().pcode if fmax.get(u) == IPC_LABELS[3]))
     if not set(u for u in provinces().pcode if fmax.get(u) == IPC_LABELS[3]) <= set(GROUPS[sk]["pcodes"]) | {"AO02"}:
         raise ValueError("FEWS NET Phase 3 areas now reach beyond the south: reword the food-security headline")
-    skilled = [u for u in dry if S.loc[u, "r"] >= SEAS5_T["r_mod"]]
-    unskilled = [u for u in dry if S.loc[u, "r"] < SEAS5_T["r_mod"]]
-    skn = [unit_name(u) for u in skilled]
-    v |= dict(sk_names=", ".join(skn[:-1]) + " and " + skn[-1] if len(skn) > 1 else "".join(skn),
-              hl_r_oni=f"{hp['r_oni']:.2f}", early_names=", ".join(unit_name(u) for u in provinces().pcode if bool(sf["early"][u])))
-    if not skilled or not unskilled:
-        raise ValueError("all or none of the dry provinces have skill ≥ 0.3: reword 'only' in the forecast note")
-    # single months: November and March drier than every past forecast in every dry province, the middle less so
-    edge = [u for u in dry if mo.loc[u, 11] == 0 and mo.loc[u, 3] == 0]
-    mid_w = [w for w, ms in WINDOWS.items() if ms == [12, 1, 2]]
-    if edge != dry or not mid_w:
-        raise ValueError("November and March are no longer the driest months of the forecast in every dry province: reword")
-    mid_ok = [unit_name(u) for u in dry if tab[mid_w[0]].loc[u, "pct"] > 100 / SEAS5_T["vsev_rp"]]
-    mid_vs = [unit_name(u) for u in dry if tab[mid_w[0]].loc[u, "pct"] <= 100 / SEAS5_T["vsev_rp"]]
-    if not mid_ok or not mid_vs:
-        raise ValueError("Dec–Feb is now in (or out of) the driest 10% in every dry province: reword the months note")
-    andj = lambda xs: ", ".join(xs[:-1]) + " and " + xs[-1] if len(xs) > 1 else "".join(xs)
-    nov0 = [u for u in provinces().pcode if mo.loc[u, 11] == 0]
-    if mo.loc["AO", 11] != 0:
-        raise ValueError("November nationally is no longer drier than every past forecast: reword the months headline")
-    jan_dry = [unit_name(u) for u in dry if mo.loc[u, 1] <= 100 / 3]
-    if not jan_dry or len(jan_dry) == len(dry):
-        raise ValueError("January's driest-third list is empty or complete: reword 'only' in the months note")
-    v |= dict(jan_dry=andj(jan_dry), nov0_n=len(nov0), mid_ok=andj(mid_ok), mid_vs=andj(mid_vs))
-    # the tile: rank 1 of n + 1, and how far below the previous driest forecast (raw ensemble mean, before any adjustment)
-    if s.rp_dry != s.n + 1:
-        raise ValueError(f"{sk}: the forecast is no longer drier than every past forecast: reword the first tile")
-    fr = _seas5_pairs(im, SEASON)[sk][0]
-    fh = fr.loc[ss[sk]["hist"]]
-    sd = ss[sk]["f"].loc[ss[sk]["hist"]]
-    prev = int(sd.idxmin())
-    v |= dict(hl_fc_pct=f"{100 * fr[int(s.year)] / fh.mean():.0f}", hl_prev=season_label(prev),
-              hl_prev_pct=f"{100 * fr[prev] / fh.mean():.0f}", hl_prev_z=f"{(sd[prev] - sd.mean()) / sd.std(ddof=1):+.1f}")
-    if not 10 <= abs(hp["enso"] / hp["z"]) * 100 <= 40:
-        raise ValueError("ENSO share outside 10–40%: reword the tile and the strong-section headline")
-    if not 25 <= S.loc["AO", "pct"] <= 75:
-        raise ValueError("the national forecast is no longer near the middle: reword 'the two cancel'")
+    v |= dict(early_names=", ".join(unit_name(u) for u in provinces().pcode if bool(sf["early"][u])))
+    # earlier issuances of the same season
+    for k in range(10, im):
+        v[f"rp_iss{k}"] = rp_txt(_skill_stats(*_seas5_pairs(k, SEASON)[sk])["rp_dry"])
+    # the forecast months alone, single months and the late-season window
+    rest = [m for m in SEASON if m not in observed_months(im, SEASON)]
+    sr = _skill_stats(*_seas5_pairs(im, rest)[sk])
+    fma = tab["FMA"].loc[sk]
+    if not all(100 / 3 < mo.loc[sk, m] < 200 / 3 for m in (12, 1, 2)) or not all(mo.loc[sk, m] <= 10 for m in (3, 4)) or fma.pct > 10:
+        raise ValueError("the south's forecast is no longer middle third for Dec–Feb and driest 10% for March and April: reword")
+    v |= dict(rest_lbl=_span(rest[0], rest[-1]), rest_rp=rp_txt(sr['rp_dry']), rest_r=f"{sr['r']:.2f}", fma_rp=rp_txt(fma.rp_dry),
+              fma_r=f"{fma.r:.2f}", mar_pct=ordinal(mo.loc[sk, 3]), apr_pct=ordinal(mo.loc[sk, 4]),
+              top_dry=unit_name(S.loc[dry, "rp_dry"].astype(float).idxmax()), top_dry_rp=rp_txt(S.loc[dry, 'rp_dry'].max()))
+    # rain so far in the south: near normal in CHIRPS, below in ERA5
+    if not (90 <= sf["share"][sk] <= 110 and 70 <= sf["era_share"][sk] < 90):
+        raise ValueError("the south's rain so far is no longer near normal in CHIRPS and below normal in ERA5: reword")
+    clim = mon.loc["1991":"2020", sk].groupby(lambda d: d.month).mean()
+    v |= dict(so_south=f"{sf['share'][sk]:.0f}", so_south_rp=rp_txt(sf['rp'][sk]), era_south=f"{sf['era_share'][sk]:.0f}",
+              era_south_rp=rp_txt(sf['era_rp'][sk]), share_by_now=f"{100 * clim[list(range(9, im))].sum() / clim.sum():.0f}",
+              share_oct=f"{100 * clim[10] / clim.sum():.0f}", share_season=f"{100 * clim[SEASON].sum() / clim.sum():.0f}")
+    # the forecast's link to the ONI, with a 90% interval (Fisher z)
+    def ci(r, n):
+        z, h = np.arctanh(r), 1.645 / np.sqrt(n - 3)
+        return float(np.tanh(z - h)), float(np.tanh(z + h))
+    cc = "AO05"
+    (lo, hi), (clo, chi) = ci(hp["r_oni"], int(s.n)), ci(parts[cc]["r_oni"], int(s.n))
+    if not lo < 0 < hi or chi >= 0 or any(ci(parts[u]["r_oni"], int(s.n))[1] < 0 for u in south if u != cc):
+        raise ValueError("the forecast's link to El Niño is no longer clear only in Cuando Cubango: reword the El Niño headline")
+    v |= dict(hl_r_oni=f"{hp['r_oni']:+.2f} (90% interval {lo:+.2f} to {hi:+.2f})",
+              cc_r_oni=f"{parts[cc]['r_oni']:+.2f} ({clo:+.2f} to {chi:+.2f})")
+    if S.loc["AO", "pct"] < 90:
+        raise ValueError("the national outlook is no longer among the wettest 10%: reword")
     if set(ipcv.index) != {2019, 2021}:
         raise ValueError(f"IPC analyses for Angola changed ({sorted(ipcv.index)}): reword 'analysed twice'")
     return f, v | dict(table=table)
