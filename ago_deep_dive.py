@@ -175,8 +175,9 @@ def provinces() -> gpd.GeoDataFrame:
 
 
 # Months the cached database extract does not have yet (tunnel down) are read from the same COGs the raster stats are made
-# from. Same zonal rule (pixels at 0.05°, centre inside the province): against the database, October 2026 SEAS5 and
-# August–September 2026 ERA5 differ by at most 0.016 mm/day.
+# from. Same zonal rule (pixels at 0.05°, centre inside the province): against the database, SEAS5 issued
+# October–December 2026 and ERA5 for August–November 2026 differ by at most 0.04 mm/day (7 of 360 return periods moved, by one
+# rank each).
 COGS = {"seas5": "seas5/monthly/processed/precip_em_i{issued:%Y-%m-%d}_lt{lead}.tif",
         "era5": "era5/monthly/processed/precip_reanalysis_v{valid:%Y-%m-%d}.tif"}
 
@@ -1471,7 +1472,7 @@ def analyse(spec: dict) -> tuple[dict, dict]:
         raise ValueError("CHIRPS and ERA5 no longer disagree widely outside the south only: reword the rain note")
     v["far_names"] = ", ".join(far)
     names = [f"SEAS5 issued {d:%B %Y}" for d in COG_MONTHS.get("seas5", [])] + [f"ERA5 for {d:%B %Y}" for d in COG_MONTHS.get("era5", [])]
-    v["cog_note"] = f" Read from the same rasters the team statistics are made from (for the October 2026 forecast, where both exist, they agree within 0.02 mm a day): {', '.join(names)}." if names else ""
+    v["cog_note"] = f" Read from the same rasters the team statistics are made from (over the last months of 2026, where both exist, they agree within 0.04 mm a day): {', '.join(names)}." if names else ""
     if S.loc["AO", "pct"] < 90:
         raise ValueError("the national outlook is no longer among the wettest 10%: reword")
     if set(ipcv.index) != {2019, 2021}:

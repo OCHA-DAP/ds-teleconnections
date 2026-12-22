@@ -13,7 +13,7 @@ notes = [
   "<b>Forecast.</b> ECMWF SEAS5 ensemble mean by province (team admin-1 statistics), {issued} issuance, computed as in the team's seas5-skill viewer. November is observed (ERA5); each forecast month is scaled to ERA5 before the months are averaged. Then log-transformed and detrended; rank among the {n_hind} past {issue_month} forecasts of the same season ({hind_years}), each built the same way; return period (n + 1) / rank; skill = correlation with ERA5. Groups are area-weighted means of their provinces.{cog_note}",
   "<b>Rain.</b> CHIRPS v3 final (satellite and gauges) at 0.5°, area-weighted by province, and ERA5, both to November 2026. Normals are 1991–2020; return periods and ranks for this season are detrended.",
   "<b>Vegetation.</b> JRC ASAP zFPARc: cumulative anomaly of the light absorbed by crops through the growing cycle (MODIS), GAUL admin-1, last dekad of April. JRC's service is closed until 4 January 2027, so this season's values are not shown.",
-  "<b>Food security.</b> FEWS NET classification via the team's mirror, population estimates from the FEWS NET Data Warehouse (national ranges). IPC: the team's mirror of the IPC API. CERF: allocations coded Drought in OneGMS, as of 2 November 2026.",
+  "<b>Food security.</b> FEWS NET classification via the team's mirror, population estimates from the FEWS NET Data Warehouse (national ranges). IPC: the team's mirror of the IPC API. CERF: allocations coded Drought in OneGMS, as of 22 December 2026.",
 ]
 
 # Groups of provinces: each gets every statistic (area-weighted) and a row in the table. `target = true` also outlines
