@@ -577,6 +577,7 @@ def _mixed(s: pd.DataFrame, e: pd.DataFrame, months: list[int], seen: list[int])
             continue
         f, ol = np.log1p(by_season(s, m).clip(lower=0)), np.log1p(o.clip(lower=0))
         yrs = f.index.intersection(ol.index)
+        yrs = yrs[yrs < NOW]                 # this season stays out of the scaling
         f = (f - f[yrs].mean()) / max(f[yrs].std(ddof=1), 1e-9) * ol[yrs].std(ddof=1) + ol[yrs].mean()
         cols[m] = np.expm1(f).clip(lower=0)
     return pd.DataFrame(cols).dropna().mean(axis=1)
@@ -783,10 +784,10 @@ def fig_months(tab: dict[str, pd.DataFrame], months: pd.DataFrame, issued: str) 
     """Forecast rank by single month, by the three-month windows inside the season, and for the season, per unit."""
     units = list(provinces().pcode) + list(GROUPS) + ["AO"]
     seen = observed_months(ISSUE["month"], MONTHS_SHOWN)
-    tris = [w for w, ms in WINDOWS.items() if set(ms) <= set(MONTHS_SHOWN)]
+    tris = [w for w, ms in WINDOWS.items() if set(ms) <= {*MONTHS_SHOWN, 5}]
     cols = [(MONTH_LBL[m] + ("\nobserved" if m in seen else ""), months[m]) for m in MONTHS_SHOWN] + [(None, None)] + [(win_label(w), tab[w]["pct"]) for w in tris] \
         + [(None, None), (SEASON_LBL + ("\nseason" if seen else ""), tab["season"]["pct"])]
-    fig, ax = plt.subplots(figsize=(7.2, 0.25 * len(units) + 1.3))
+    fig, ax = plt.subplots(figsize=(9, 0.25 * len(units) + 1.3))
     for j, (lab, ser) in enumerate(cols):
         if ser is None:
             continue
@@ -807,7 +808,7 @@ def fig_months(tab: dict[str, pd.DataFrame], months: pd.DataFrame, issued: str) 
     ax.tick_params(length=0)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    ax.set_title(f"SEAS5 {issued}: percentile among the {int(tab['season']['n'].iloc[0])} past {issue_name()} forecasts",
+    ax.set_title(f"SEAS5 {issued}: percentile among the {int(tab['season']['n'].iloc[0])} past {issue_name()} forecasts" + (f" ({', '.join(MONTH_LBL[m] for m in seen)} observed)" if seen else ""),
                  fontsize=9, loc="left", pad=22)
     handles = [Patch(color=SEAS5_FILL[k], label=l) for k, l in
                [("vsev_dry", "driest 10%"), ("sev_dry", "driest third"), ("none", "middle"), ("sev_wet", "wettest third"),
@@ -871,9 +872,9 @@ def fig_now(sf: dict, veg: pd.DataFrame) -> Path:
     norm = mcolors.BoundaryNorm(bounds, cmap.N)
     panels = [(axes[0], sf["last_share"], None, f"Last season, {SEASON_LBL} {season_label(NOW - 1)}\n% of normal (rank in brackets)",
                sf["last_rank"]),
-              (axes[1], sf["share"], sf["early"], f"This season so far, CHIRPS: 1 Sep – {sf['end']} 2026\n% of normal (rank in brackets)",
+              (axes[1], sf["share"], sf["early"], f"This season so far, CHIRPS: 1 Sep – {sf['end']} 2026\n% of normal (detrended rank in brackets)",
                sf["rank"]),
-              (axes[2], sf["era_share"], None, f"This season so far, ERA5: 1 Sep – {sf['end']} 2026\n% of normal (rank in brackets)",
+              (axes[2], sf["era_share"], None, f"This season so far, ERA5: 1 Sep – {sf['end']} 2026\n% of normal (detrended rank in brackets)",
                sf["era_rank"])]
     for ax, val, early, title, rank in panels:
         g = st.assign(v=st.pcode.map(val), r=st.pcode.map(rank))
@@ -1100,7 +1101,7 @@ def fig_strong(ss: dict[str, dict], tot: pd.DataFrame, ph: pd.DataFrame, issued:
     fig.subplots_adjust(wspace=0.08, top=0.9, bottom=0.1)
     _source(fig, f"Strong El Niño = Sep–Nov ONI ≥ +1.5 °C. Shading: driest third (sand), wettest third (blue). Left: {issue_name()} "
                  f"issuances, detrended as in the seas5-skill viewer, ranked among {Y0}–{Y1}. Right: forecast z-score of the "
-                 f"{season_label(NOW)} season ({issued}) and a straight-line fit of the {Y0}–{Y1} hindcast z-scores on the "
+                 f"{season_label(NOW)} season, {lbl} ({issued}), and a straight-line fit of the {Y0}–{Y1} hindcast z-scores on the "
                  f"{oni_lbl} ONI evaluated at {oj[NOW]:+.2f} °C, above any year in the hindcast record "
                  f"(max {oj.loc[Y0:Y1].max():+.2f}): an extrapolation.", y=0.0, width=185)
     return _save(fig, "strong"), parts
@@ -1464,8 +1465,13 @@ def analyse(spec: dict) -> tuple[dict, dict]:
         raise ValueError("the forecast's link to El Niño is no longer clear only in Cuando Cubango: reword the El Niño headline")
     v |= dict(hl_r_oni=f"{hp['r_oni']:+.2f} (90% interval {lo:+.2f} to {hi:+.2f})",
               cc_r_oni=f"{parts[cc]['r_oni']:+.2f} ({clo:+.2f} to {chi:+.2f})")
+    gap = (sf["rank"] - sf["era_rank"]).abs()
+    far = [unit_name(u) for u in provinces().pcode if gap[u] >= 50 and not bool(sf["early"][u])]
+    if not far or any(gap[u] >= 50 for u in south):
+        raise ValueError("CHIRPS and ERA5 no longer disagree widely outside the south only: reword the rain note")
+    v["far_names"] = ", ".join(far)
     names = [f"SEAS5 issued {d:%B %Y}" for d in COG_MONTHS.get("seas5", [])] + [f"ERA5 for {d:%B %Y}" for d in COG_MONTHS.get("era5", [])]
-    v["cog_note"] = f" Read from the same rasters the team statistics are made from, within 1% where both exist: {', '.join(names)}." if names else ""
+    v["cog_note"] = f" Read from the same rasters the team statistics are made from (for the October 2026 forecast, where both exist, they agree within 0.02 mm a day): {', '.join(names)}." if names else ""
     if S.loc["AO", "pct"] < 90:
         raise ValueError("the national outlook is no longer among the wettest 10%: reword")
     if set(ipcv.index) != {2019, 2021}:

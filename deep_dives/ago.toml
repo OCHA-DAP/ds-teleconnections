@@ -51,7 +51,7 @@ big = "About 1 in 3"
 text = "Outlook for the south's Nov–Mar rain, dry side: November observed, {rest_lbl} from SEAS5's {issued} forecast, ranked among the same for {hind_years} (r = {hl_r}). It ranks the outlook, not the rain to come. 1 in {hl_rp} with ERA5's November, 1 in {hl_rp_ch} with CHIRPS's. The October forecast was 1 in {rp_iss10}, the most the record can show; November's was 1 in {rp_iss11}."
 [[tiles]]
 big = "About normal"
-text = "Rain in the south from 1 September to {so_end}: {so_south}% of normal in CHIRPS, {era_south}% in ERA5. With each dataset's trend removed that is 1 in {so_south_rp} and 1 in {era_south_rp} on the dry side; a middle year is 1 in 2. About {share_by_now}% of the year's rain normally falls by then."
+text = "Rain in the south from 1 September to {so_end}: 1 in {so_south_rp} in CHIRPS and 1 in {era_south_rp} in ERA5 on the dry side, each dataset's trend removed; a middle year is 1 in 2. Against the 1991–2020 normal: {so_south}% and {era_south}%. About {share_by_now}% of the year's rain normally falls by then."
 [[tiles]]
 big = "1 in {late_rp}"
 text = "SEAS5's {issued} forecast of {late_lbl} rain in the south, dry side: the driest three months of the outlook (r = {late_r})."
@@ -85,8 +85,8 @@ note = "Target areas will be added as rows once known."
 part = "2. Rain so far"
 id = "now"
 fig = "now"
-head = "South: rain since 1 September is {so_south}% of normal in CHIRPS and {era_south}% in ERA5"
-note = "The two datasets disagree on November in the south: {nov_ch}% of normal in CHIRPS, {nov_era}% in ERA5. ERA5 has become drier over the record: its last ten years averaged {era_last10}% of the same normal, so the return periods are detrended. {early_names} is left out in CHIRPS: under 40 mm normally falls there by the end of November. Below 75% of normal in CHIRPS: {so_low}. Last season ({last_season}) the south had {last_south}% of normal Nov–Mar rain; it was the driest on record in {last_driest}."
+head = "South: rain since 1 September is about normal, 1 in {so_south_rp} in CHIRPS and 1 in {era_south_rp} in ERA5 on the dry side"
+note = "The two datasets disagree on November in the south: {nov_ch}% of normal in CHIRPS, {nov_era}% in ERA5. ERA5 has become drier over the record: its last ten September–November seasons in the south averaged {era_last10}% of the 1991–2020 normal, so the return periods and ranks are detrended. The two also rank this season very differently in {far_names}. {early_names} is left out in CHIRPS: under 40 mm normally falls there by the end of November. Below 75% of normal in CHIRPS: {so_low}. Last season ({last_season}) the south had {last_south}% of normal Nov–Mar rain; it was the driest on record in {last_driest}."
 
 [[sections]]
 part = "3. How much of it is El Niño"
