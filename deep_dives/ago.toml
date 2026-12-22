@@ -50,8 +50,8 @@ dateline = "SEAS5 issued {issued} · rain to {so_end} 2026 (CHIRPS and ERA5) · 
 big = "About 1 in 3"
 text = "Outlook for the south's Nov–Mar rain, dry side: November observed, {rest_lbl} from SEAS5's {issued} forecast, ranked among the same for {hind_years} (r = {hl_r}). It ranks the outlook, not the rain to come. 1 in {hl_rp} with ERA5's November, 1 in {hl_rp_ch} with CHIRPS's. The October forecast was 1 in {rp_iss10}, the most the record can show; November's was 1 in {rp_iss11}."
 [[tiles]]
-big = "1 in {so_south_rp} to 1 in {era_south_rp}"
-text = "Rain in the south from 1 September to {so_end}, dry side: {so_south}% of normal in CHIRPS, {era_south}% in ERA5. About {share_by_now}% of the year's rain normally falls by then."
+big = "About normal"
+text = "Rain in the south from 1 September to {so_end}: {so_south}% of normal in CHIRPS, {era_south}% in ERA5. With each dataset's trend removed that is 1 in {so_south_rp} and 1 in {era_south_rp} on the dry side; a middle year is 1 in 2. About {share_by_now}% of the year's rain normally falls by then."
 [[tiles]]
 big = "1 in {late_rp}"
 text = "SEAS5's {issued} forecast of {late_lbl} rain in the south, dry side: the driest three months of the outlook (r = {late_r})."
@@ -99,7 +99,7 @@ note = "Nov–Mar rain correlates with the ONI at −0.25 or below only in {en_r
 id = "strong"
 fig = "strong"
 head = "SEAS5's past {issue_month} forecasts for the south are not clearly tied to El Niño, except in Cuando Cubango"
-note = "Correlation of the past {rest_lbl} forecasts with the Sep–Nov ONI: south {hl_r_oni}; Cuando Cubango {cc_r_oni}. This year's ONI ({oni_fit} °C) is above every year in the record, so the El Niño bars on the right are an extrapolation. Of the {n_strong} strong El Niño seasons, {strong_out_dry} brought a driest-third {rest_lbl} to the south ({strong_out_dry_years}). ENSO goes with about {hl_r2}% of the year-to-year variation in the south's Nov–Mar rain (r = {hl_en_r})."
+note = "Correlation of the past {rest_lbl} forecasts with the Sep–Nov ONI: south {hl_r_oni}; Cuando Cubango {cc_r_oni}. This year's ONI ({oni_fit} °C) is above every year in the record, so the El Niño bars on the right are an extrapolation. Of the {n_strong} strong El Niño seasons, {strong_season_dry} brought a driest-third Nov–Mar to the south ({strong_season_years}); for {rest_lbl} alone, as in the chart, {strong_out_dry} did. ENSO goes with about {hl_r2}% of the year-to-year variation in the south's Nov–Mar rain (r = {hl_en_r})."
 
 [[sections]]
 id = "record"

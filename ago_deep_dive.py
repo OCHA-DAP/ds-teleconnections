@@ -913,7 +913,7 @@ def fig_now(sf: dict, veg: pd.DataFrame) -> Path:
     axes[1].legend(handles=[DRY], loc="upper right", bbox_to_anchor=(1.02, 1.0), fontsize=6.8, frameon=False,
                    handlelength=1.5)
     _source(fig, f"Rank = percentile among the past seasons ({Y0}–{NOW - 1}; {Y0}–{NOW - 2} for last season) for the same dates (0 = driest); "
-                 f"this season's ranks are detrended as the forecasts are, last season's are not. CHIRPS v3 final; ERA5 from the "
+                 f"this season's percentages are against the fixed 1991–2020 normal, its ranks against each dataset's own trend (as the forecasts); last season's ranks are not detrended. CHIRPS v3 final; ERA5 from the "
                  f"team's admin-1 statistics. Biomass: JRC ASAP cumulative "
                  "FPAR anomaly over cropland during the growing cycle, GAUL admin-1.", y=-0.06, width=180)
     return _save(fig, "now")
@@ -1217,8 +1217,10 @@ def _fmt_rp(row) -> str:
 def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, parts: dict, fews_max: pd.Series, fews_win: str, rest_lbl: str) -> str:
     units = list(provinces().pcode) + list(GROUPS) + ["AO"]
     t = tab["season"]
+    seen = observed_months(ISSUE["month"], SEASON)
+    seen_lbl = f", {', '.join(MONTH_LBL[m] for m in seen)} observed" if seen else ""
     head = ("<tr><th>Province</th>"
-            f"<th class='num'>Forecast {SEASON_LBL}<br>(return period)</th><th class='num'>Skill r</th>"
+            f"<th class='num'>Outlook {SEASON_LBL}{seen_lbl}<br>(return period)</th><th class='num'>Skill r</th>"
             f"<th class='num'>{rest_lbl} forecast (SD) / ENSO part<br>(hindcast r with ONI)</th>"
             "<th class='num'>El Niño seasons<br>driest / wettest third</th><th class='num'>Rain–ONI r</th>"
             f"<th class='num'>{SEASON_LBL} {season_label(NOW - 1)}<br>% of normal</th>"
@@ -1382,7 +1384,7 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     )
     # guards: the headlines were written against this pattern
     rp_ch = rp_chirps_obs(mon, im, sk)
-    if not all(2.5 <= x < 4.5 for x in (s.rp_dry, rp_ch, ss[sk]["rp_dry"])) or s.r < SEAS5_T["r_mod"]:
+    if not all(2.5 <= x < 3.7 for x in (s.rp_dry, rp_ch, ss[sk]["rp_dry"])) or s.r < SEAS5_T["r_mod"]:
         raise ValueError(f"{sk}: Nov–Mar is no longer about 1 in 3 whichever November is used ({s.rp_dry:.1f}, {rp_ch:.1f}, "
                          f"{ss[sk]['rp_dry']:.1f}): reword the first tile, the forecast headline and [assessment] one_line")
     v["hl_rp_ch"] = rp_txt(rp_ch)
@@ -1402,6 +1404,11 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     strong = phase_years(ph, "nino", True)
     tt = tot.loc[Y0:Y1]
     opct = {yr: 100 * clim_pos(tot_rest[sk].loc[1991:2020], tot_rest.loc[yr, sk]) for yr in strong}
+    op5 = {yr: 100 * clim_pos(tot[sk].loc[1991:2020], tot.loc[yr, sk]) for yr in strong}
+    if sum(o <= 100 / 3 for o in op5.values()) != int(en.loc[sk, "strong_dry"]):
+        raise ValueError("strong El Niño driest-third count disagrees with the tercile count")
+    v |= dict(strong_season_dry=sum(o <= 100 / 3 for o in op5.values()),
+              strong_season_years=", ".join(season_label(y) for y, o in op5.items() if o <= 100 / 3))
     v |= dict(n_strong=len(strong), strong_out_dry=sum(o <= 100 / 3 for o in opct.values()),
               strong_out_dry_years=", ".join(season_label(y) for y, o in opct.items() if o <= 100 / 3),
               )
@@ -1436,6 +1443,8 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     # rain so far in the south: near normal in CHIRPS, below in ERA5
     if not (90 <= sf["share"][sk] <= 110 and 70 <= sf["era_share"][sk] < 90):
         raise ValueError("the south's rain so far is no longer near normal in CHIRPS and below normal in ERA5: reword")
+    if max(sf["rp"][sk], sf["era_rp"][sk]) >= 2.5:
+        raise ValueError("the south's rain so far is no longer about normal once detrended: reword the second tile")
     nov = [(lambda x: 100 * x[NOW] / x.loc[1991:2020].mean())(m.loc[m.index.month == 11, sk].groupby(lambda d: d.year).sum())
            for m in (mon, era5_monthly())]
     if list(sf["early"][sf["early"]].index) != ["AO16"]:
@@ -1456,7 +1465,7 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     v |= dict(hl_r_oni=f"{hp['r_oni']:+.2f} (90% interval {lo:+.2f} to {hi:+.2f})",
               cc_r_oni=f"{parts[cc]['r_oni']:+.2f} ({clo:+.2f} to {chi:+.2f})")
     names = [f"SEAS5 issued {d:%B %Y}" for d in COG_MONTHS.get("seas5", [])] + [f"ERA5 for {d:%B %Y}" for d in COG_MONTHS.get("era5", [])]
-    v["cog_note"] = f" Read from the same rasters the team statistics are made from, by the same rule: {', '.join(names)}." if names else ""
+    v["cog_note"] = f" Read from the same rasters the team statistics are made from, within 1% where both exist: {', '.join(names)}." if names else ""
     if S.loc["AO", "pct"] < 90:
         raise ValueError("the national outlook is no longer among the wettest 10%: reword")
     if set(ipcv.index) != {2019, 2021}:
