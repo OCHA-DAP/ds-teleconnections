@@ -1,0 +1,215 @@
+# Angola — the 2026/27 rainy season. Built by ago_deep_dive.py (builder = "ago").
+# Plot-led: one plain headline per figure, a short note at most. {placeholders} are filled from the build, which stops
+# when a headline's claim no longer holds.
+iso3 = "AGO"
+name = "Angola"
+builder = "ago"
+issued_month = 12            # SEAS5 issuance the page is built on; months before it are observed (ERA5)
+headline_group = "south"     # group used in the tiles
+record_group = "south"       # group shown in the season-by-season record
+
+notes = [
+  "<b>Seasons and phases.</b> The season is November–March: it brings {share_season}% of the south's rain in a normal year. Seasons are labelled by the year they start and classed by the Sep–Nov ONI (NOAA CPC) of that year: El Niño ≥ +0.5 °C, strong ≥ +1.5 °C ({strong_years}), La Niña ≤ −0.5 °C.",
+  "<b>Forecast.</b> ECMWF SEAS5 ensemble mean by province (team admin-1 statistics), {issued} issuance, computed as in the team's seas5-skill viewer. November is observed (ERA5); each forecast month is scaled to ERA5 before the months are averaged. Then log-transformed and detrended; rank among the {n_hind} past {issue_month} forecasts of the same season ({hind_years}), each built the same way; return period (n + 1) / rank; skill = correlation with ERA5. Groups are area-weighted means of their provinces.{cog_note}",
+  "<b>Rain.</b> CHIRPS v3 final (satellite and gauges) at 0.5°, area-weighted by province, and ERA5, both to November 2026. Normals are 1991–2020; return periods and ranks for this season are detrended.",
+  "<b>Vegetation.</b> JRC ASAP zFPARc: cumulative anomaly of the light absorbed by crops through the growing cycle (MODIS), GAUL admin-1, last dekad of April. JRC's service is closed until 4 January 2027, so this season's values are not shown.",
+  "<b>Food security.</b> FEWS NET classification via the team's mirror, population estimates from the FEWS NET Data Warehouse (national ranges). IPC: the team's mirror of the IPC API. CERF: allocations coded Drought in OneGMS, as of 22 December 2026.",
+]
+
+# Groups of provinces: each gets every statistic (area-weighted) and a row in the table. `target = true` also outlines
+# it on the maps. Target areas go here when they are known.
+[groups.south]
+label = "South (Namibe, Huíla, Cunene, Cuando Cubango)"
+pcodes = ["AO16", "AO09", "AO08", "AO05"]
+
+# CERF drought allocations → the season (year it starts) whose failed rains they responded to. Checked by hand against
+# titles and dates: Jan 2020 came two months into a wet 2019/20 and followed the 2018/19 drought; Dec 2021 (UF) and
+# Aug 2021 both followed 2020/21. A new allocation stops the build until it is added here.
+[cerf_season]
+"12-RR-AGO-251" = 2011
+"16-RR-AGO-18644" = 2015
+"19-RR-AGO-35794" = 2018
+"20-RR-AGO-40795" = 2018
+"21-RR-AGO-48651" = 2020
+"22-UF-AGO-51281" = 2020
+"24-RR-AGO-64769" = 2023
+
+[catalogue]
+evidence = "moderate"
+
+[assessment]
+evidence = "moderate"
+one_line = "2026/27: the outlook for the south's November–March season is about 1 in 3 on the dry side (November observed, the rest from SEAS5's December forecast). In October it was drier than all 45 past October forecasts. December to February is forecast near normal in the south; March and April are forecast dry. The north and centre are forecast wet."
+
+[page]
+title = "Angola: the 2026/27 rainy season and El Niño"
+sub = "How dry the season is forecast to be, rain so far, how much of it is El Niño, food security, and published studies on El Niño and Angola's rain."
+dateline = "SEAS5 issued {issued} · rain to {so_end} 2026 (CHIRPS and ERA5) · ONI {oni_seas} 2026 {oni_now} °C · FEWS NET {fews_round}"
+
+[[tiles]]
+big = "About 1 in 3"
+text = "Outlook for the south's Nov–Mar rain, dry side: November observed, {rest_lbl} from SEAS5's {issued} forecast, ranked among the same for {hind_years} (r = {hl_r}). It ranks the outlook, not the rain to come. 1 in {hl_rp} with ERA5's November, 1 in {hl_rp_ch} with CHIRPS's. The October forecast was 1 in {rp_iss10}, the most the record can show; November's was 1 in {rp_iss11}."
+[[tiles]]
+big = "About normal"
+text = "Rain in the south from 1 September to {so_end}: 1 in {so_south_rp} in CHIRPS and 1 in {era_south_rp} in ERA5 on the dry side, each dataset's trend removed; a middle year is 1 in 2. Against the 1991–2020 normal: {so_south}% and {era_south}%. About {share_by_now}% of the year's rain normally falls by then."
+[[tiles]]
+big = "1 in {late_rp}"
+text = "SEAS5's {issued} forecast of {late_lbl} rain in the south, dry side: the driest three months of the outlook (r = {late_r})."
+[[tiles]]
+big = "{n_cerf_nino} of {n_cerf}"
+text = "CERF drought allocations to Angola responded to El Niño seasons ({n_cerf_nino_seasons} seasons); {n_cerf_nina} to La Niña seasons ({n_cerf_nina_seasons})"
+[[tiles]]
+big = "{fews_peak}"
+text = "people in Phase 3+ at the peak ({fews_peak_win}), FEWS NET estimate of {fews_peak_round}"
+
+[[sections]]
+part = "1. The outlook for the season"
+id = "forecast"
+fig = "forecast"
+head = "SEAS5, {issued}: the south's Nov–Mar outlook is about 1 in 3 on the dry side; the north and centre are forecast wet"
+note = "Rains start in October–November in the south; about {share_season}% of the year's rain falls in Nov–Mar. Driest third: {dry_names}; the driest is {top_dry} (1 in {top_dry_rp}). Wettest 10%: {wet_names}, and Angola as a whole. {rest_lbl} alone, without the observed November, is 1 in {rest_rp} in the south (r = {rest_r}). Return periods rank the forecast among past forecasts, not the rain to come; the most a {n_hind}-year record can show is 1 in {rp_cap}."
+
+[[sections]]
+id = "outlook"
+fig = "outlook"
+head = "In the south, the forecast is driest for the end of the rains: {late_lbl} is 1 in {late_rp} on the dry side, with moderate skill (r = {late_r})"
+note = "January to March are normally the wettest months. {late_lbl} brings {late_share}% of the year's rain, three to five months after the forecast was issued. {late_mar}% of it falls in March, which is also the last month of the Nov–Mar season and is 1 in {mar_rp} on its own. {late_iss_month}'s forecast for {late_lbl} was drier than all {n_hind} past ones (r = {late_iss_r}). In {any_dry} of the {n_hind} past {issue_month} forecasts, at least one of the four rainy-season windows ranked driest or second driest, as {late_lbl} does this year."
+
+[[sections]]
+id = "months"
+fig = "months"
+head = "In the south, December to February is forecast near normal; the dry forecast is for March and April"
+note = "South: March is at the {mar_pct} percentile of past forecasts (r = {mar_r}) and April at the {apr_pct} (r = {apr_r}, low skill). They are three and four months after the forecast was issued, and each is harder to forecast alone than {late_lbl} together (r = {late_r})."
+
+[[sections]]
+id = "table"
+fig = "table"
+head = "By province"
+note = "{late_lbl}: the forecast has skill (r of 0.3 or more) only in the four southern provinces. Target areas will be added as rows once known."
+
+[[sections]]
+part = "2. Rain so far"
+id = "now"
+fig = "now"
+head = "South: rain since 1 September is about normal, 1 in {so_south_rp} in CHIRPS and 1 in {era_south_rp} in ERA5 on the dry side"
+note = "The two datasets disagree on November in the south: {nov_ch}% of normal in CHIRPS, {nov_era}% in ERA5. ERA5 has become drier over the record: its last ten September–November seasons in the south averaged {era_last10}% of the 1991–2020 normal, so the return periods and ranks are detrended. The two also rank this season very differently in {far_names}. {early_names} is left out in CHIRPS: under 40 mm normally falls there by the end of November. Below 75% of normal in CHIRPS: {so_low}. Last season ({last_season}) the south had {last_south}% of normal Nov–Mar rain; it was the driest on record in {last_driest}."
+
+[[sections]]
+part = "3. How much of it is El Niño"
+id = "enso_maps"
+fig = "enso_maps"
+head = "In past El Niño seasons the north and centre were usually wetter than normal; the south-east was drier"
+note = "Nov–Mar rain correlates with the ONI at −0.25 or below only in {en_r_neg}, and at +0.25 or above in {en_r_pos_n} of 18 provinces. El Niño seasons in the driest third (of {n_nino}; chance 5): {nino_dry_by}. ERA5 agrees with CHIRPS on the sign in {era5_agree}% of cells with |r| ≥ 0.2."
+
+[[sections]]
+id = "strong"
+fig = "strong"
+head = "SEAS5's past {issue_month} forecasts for the south are not clearly tied to El Niño, except in Cuando Cubango"
+note = "Correlation of the past {rest_lbl} forecasts with the Sep–Nov ONI: south {hl_r_oni}; Cuando Cubango {cc_r_oni}. This year's ONI ({oni_fit} °C) is above every year in the record, so the El Niño bars on the right are an extrapolation. Of the {n_strong} strong El Niño seasons, {strong_season_dry} brought a driest-third Nov–Mar to the south ({strong_season_years}); for {rest_lbl} alone, as in the chart, {strong_out_dry} did. ENSO goes with about {hl_r2}% of the year-to-year variation in the south's Nov–Mar rain (r = {hl_en_r})."
+
+[[sections]]
+id = "record"
+fig = "record"
+head = "The south's five driest seasons since 1981: {driest5}"
+note = "CERF drought allocations for El Niño seasons: {cerf_nino_seasons}; for La Niña seasons: {cerf_nina_seasons}. The largest FEWS NET needs (2.5–5 million, 2021) followed the 2020/21 La Niña season."
+
+[[sections]]
+part = "4. Food security"
+id = "fews"
+fig = "fews"
+head = "FEWS NET ({fews_round}): {fews_n3} of {fews_units} areas in Crisis (Phase 3) for {fews_win}, none for {fews_win2}. Phase 3 areas: {fews_p3_prov}"
+note = "FEWS NET estimates {fews_cs} people in Phase 3+ in {fews_cs_month} and {fews_peak} at the peak ({fews_peak_win}). Its seasonal calendar: rains October–May, lean season November–February, main cereal harvest March–June. IPC has analysed Angola twice, in the southern provinces only: 2019 ({ipc19} in Phase 3+) and 2021 ({ipc21})."
+
+[[sections]]
+part = "5. Published studies"
+id = "literature"
+fig = "literature"
+head = "El Niño dries southern and south-eastern Angola, though not in every El Niño season; no attribution study is specific to Angola"
+note = "Attribution studies exist for 2015/16 and 2023/24 in southern Africa: the 2023/24 study leaves Angola out, the 2015/16 study does not say. We found none on the 2019–2021 drought in the south of Angola."
+
+# Checked 2 November 2026: each DOI resolves and each finding is in the abstract or summary (Lombe, Maphugwi: also the full
+# text; Magadzire: also the preprint).
+[[literature]]
+cite = "Kimutai et al. 2024 (World Weather Attribution)"
+url = "https://www.worldweatherattribution.org/el-nino-key-driver-of-drought-in-highly-vulnerable-southern-african-countries/"
+area = "Zimbabwe, Botswana, and the southern parts of Zambia and Mozambique; Dec–Feb 2023/24"
+angola = "No"
+finding = "El Niño made a drought like 2023/24 about twice as likely; climate change was not a significant driver."
+[[literature]]
+cite = "Funk et al. 2018"
+url = "https://doi.org/10.1175/BAMS-D-17-0112.1"
+area = "Southern Africa; Dec–Feb 2015/16"
+angola = "Not stated"
+finding = "Warming likely made the 2015/16 El Niño stronger, which deepened the drought and the crop losses."
+[[literature]]
+cite = "Lombe et al. 2026"
+url = "https://doi.org/10.3390/land15050728"
+area = "Cunene, Huíla, Namibe; 1980–2024"
+angola = "Yes"
+finding = "2019 and 2021 were extreme drought years in all three provinces, more so once evaporative demand is counted. ENSO is not tested; the only study we found that is specific to that drought."
+[[literature]]
+cite = "Lourenço et al. 2023"
+url = "https://doi.org/10.1007/s00704-022-04281-4"
+area = "Angolan highlands; 1981–2020"
+angola = "Yes"
+finding = "Eight drought periods since 1981; only two fell solely in El Niño years."
+[[literature]]
+cite = "Moses et al. 2025"
+url = "https://doi.org/10.1007/s00704-025-05593-x"
+area = "Okavango basin, including the Cubango and Cuito headwaters; Dec–Feb, 1981–2024"
+angola = "South-east"
+finding = "Over the Angolan headwaters the weak 2018/19 El Niño was drier than the strong 2023/24 one; more Atlantic moisture reached the basin in 2023/24."
+[[literature]]
+cite = "Maphugwi et al. 2025"
+url = "https://doi.org/10.1007/s00704-025-05539-3"
+area = "Eastern Congo Air Boundary region; Jan–Mar, 1979–2024"
+angola = "Unclear"
+finding = "All five driest late summers were El Niño years, 2023/24 the driest. The strong 1997/98 El Niño brought no drought there; the paper attributes this to an Angola Low that did not weaken."
+[[literature]]
+cite = "Magadzire et al. 2026"
+url = "https://doi.org/10.1016/j.cliser.2026.100756"
+area = "Southern Africa; rainy season, skill highest Dec–Feb"
+angola = "Partly (skill scored south of 15°S)"
+finding = "El Niño dries the central and southern interior, more so in moderate-to-strong events; little signal over central Angola and a wetter tilt in the west. Rainfall skill is higher in the north of the scored area, including south-eastern Angola (both from the preprint)."
+[[literature]]
+cite = "Howard et al. 2019"
+url = "https://doi.org/10.1029/2019JD030803"
+area = "Southern Africa; Dec–Feb"
+angola = "Yes"
+finding = "Rain-bearing tropical lows shift north in El Niño and south in La Niña; they carry much of Angola's year-to-year rainfall variation."
+[[literature]]
+cite = "Crétat et al. 2019"
+url = "https://doi.org/10.1007/s00382-018-4222-3"
+area = "Angola and neighbouring countries; Nov–Mar, 1980/81–2014/15"
+angola = "Yes"
+finding = "A weak or northward Angola Low brings rain to tropical and drought to subtropical southern Africa; weak Angola Low states correlate with rainfall more strongly than ENSO does."
+[[literature]]
+cite = "Pomposi et al. 2018"
+url = "https://doi.org/10.1088/1748-9326/aacc4c"
+area = "15–35°S; Dec–Feb, 1981/82–2015/16"
+angola = "South of 15°S"
+finding = "Below-normal rain in about 80% of strong El Niño seasons and just over 60% of moderate-to-weak ones; strong events weaken the Angola Low."
+[[literature]]
+cite = "Hoell et al. 2015"
+url = "https://doi.org/10.1007/s00382-014-2414-z"
+area = "South of 15°S; Dec–Mar, 1950–2010"
+angola = "South of 15°S"
+finding = "El Niño with a warm Indian Ocean brings less rain; El Niño with a cool Indian Ocean brings more."
+[[literature]]
+cite = "Blamey et al. 2018"
+url = "https://doi.org/10.1002/joc.5668"
+area = "Southern Africa; Oct–Mar, 2015/16 against past El Niños"
+angola = "Partly"
+finding = "2015/16 was drier early in the season than past El Niños of similar strength because the Angola Low and the South Indian Ocean High were weak."
+[[literature]]
+cite = "Nicholson and Kim 1997"
+url = "https://doi.org/10.1002/(SICI)1097-0088(199702)17:2<117::AID-JOC84>3.0.CO;2-O"
+area = "Africa; 1901–1990"
+angola = "Yes"
+finding = "ENSO tends to bring opposite rainfall anomalies to equatorial and southern Africa."
+[[literature]]
+cite = "Rouault et al. 2003"
+url = "https://doi.org/10.1029/2002GL014840"
+area = "Coast of Angola and Namibia; Feb–Apr"
+angola = "Coast"
+finding = "Warm sea off Angola and Namibia (Benguela Niños) goes with above-average rain on the coast, sometimes inland too."
