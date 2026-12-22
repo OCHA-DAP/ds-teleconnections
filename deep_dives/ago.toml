@@ -72,20 +72,20 @@ note = "Rains start in October–November in the south; about {share_season}% of
 [[sections]]
 id = "outlook"
 fig = "outlook"
-head = "In the south, the forecast gets drier towards the end of the rains: {late_lbl} is 1 in {late_rp} on the dry side, with moderate skill (r = {late_r})"
-note = "January to March are normally the wettest months. {late_lbl} brings {late_share}% of the year's rain, and {late_mar}% of that falls in March. November's forecast for {late_lbl} was 1 in {late_iss}. One very dry window is less rare than its return period: at least one of the four rainy-season windows was this dry in {any_dry} of the {n_fc} {issue_month} forecasts, this year's included."
+head = "In the south, the forecast is driest for the end of the rains: {late_lbl} is 1 in {late_rp} on the dry side, with moderate skill (r = {late_r})"
+note = "January to March are normally the wettest months. {late_lbl} brings {late_share}% of the year's rain, three to five months after the forecast was issued. {late_mar}% of it falls in March, which is also the last month of the Nov–Mar season and is 1 in {mar_rp} on its own. {late_iss_month}'s forecast for {late_lbl} was drier than all {n_hind} past ones (r = {late_iss_r}). In {any_dry} of the {n_hind} past {issue_month} forecasts, at least one of the four rainy-season windows ranked driest or second driest, as {late_lbl} does this year."
 
 [[sections]]
 id = "months"
 fig = "months"
 head = "In the south, December to February is forecast near normal; the dry forecast is for March and April"
-note = "South: March is at the {mar_pct} percentile of past forecasts (r = {mar_r}) and April at the {apr_pct} (r = {apr_r}, low skill). They are three and four months after the forecast was issued."
+note = "South: March is at the {mar_pct} percentile of past forecasts (r = {mar_r}) and April at the {apr_pct} (r = {apr_r}, low skill). They are three and four months after the forecast was issued, and each is harder to forecast alone than {late_lbl} together (r = {late_r})."
 
 [[sections]]
 id = "table"
 fig = "table"
 head = "By province"
-note = "Target areas will be added as rows once known."
+note = "{late_lbl}: the forecast has skill (r of 0.3 or more) only in the four southern provinces. Target areas will be added as rows once known."
 
 [[sections]]
 part = "2. Rain so far"

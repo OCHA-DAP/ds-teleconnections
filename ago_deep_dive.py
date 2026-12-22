@@ -879,9 +879,11 @@ def fig_outlook(u: str, tab: dict[str, pd.DataFrame], rainy: pd.DataFrame, mon: 
             dx, dy, ha = (0, -17, "center") if left and right else (-7, 5, "right") if right else (7, 5, "left") if left else (0, 8, "center")
             on, ok = bool(rainy.loc[u, w]), tab[w].loc[u, "r"] >= lo
             c = TEXT if on else "#9aa3a4"
+            if a is rx:
+                a.plot([k - 1.36, k + 1.36], [y, y], color=c, lw=1, alpha=0.45, zorder=2.5)
             a.plot([k], [y], marker="o", ms=7, color=c, mfc=c if ok else "#ffffff", mew=1.6, zorder=4)
             a.annotate(txt(y), (k, y), xytext=(dx, dy), textcoords="offset points", ha=ha, fontsize=8.5,
-                       color=TEXT if on else TEXT2, fontweight="bold" if col == "rp_dry" and on else "normal", zorder=5)
+                       color=TEXT if on else TEXT2, fontweight="bold" if col == "rp_dry" and on and ok else "normal", zorder=5)
     fig.suptitle(f"Angola: {unit_name(u)}", x=ax.get_position().x0, y=0.945, ha="left", fontsize=10.5, fontweight="bold")
     split = x[ISSUE["month"]] - 0.5
     for a in (ax, hx, rx):
@@ -898,7 +900,7 @@ def fig_outlook(u: str, tab: dict[str, pd.DataFrame], rainy: pd.DataFrame, mon: 
                        Line2D([], [], color=TEXT, marker="o", ms=6, mfc="#ffffff", mew=1.6, ls="", label="low skill (r < 0.3)"),
                        Line2D([], [], color="#9aa3a4", marker="o", ms=6, ls="", label="outside the rainy season (under 15% of the year's rain)")],
               fontsize=7.5, frameon=False, ncols=3, loc="upper left", bbox_to_anchor=(-0.01, -0.16))
-    _source(fig, f"Each point covers three months and sits on the middle one. A return period of 1 in {cap} means drier than every past "
+    _source(fig, f"Each point covers three months (thin line in the bottom panel) and sits on the middle one. A return period of 1 in {cap} means drier than every past "
                  f"{issue_name()} forecast ({Y0}–{NOW - 1}). Same method as the maps: ensemble mean, log-transformed, detrended. Source: CHIRPS v3; "
                  "ECMWF SEAS5 and ERA5, team admin-1 statistics.", y=0.0, width=150)
     return _save(fig, "outlook")
@@ -1309,16 +1311,18 @@ def province_table(tab: dict[str, pd.DataFrame], en: pd.DataFrame, sf: dict, par
             f"<th class='num'>{SEASON_LBL} {season_label(NOW - 1)}<br>% of normal</th>"
             f"<th class='num'>1 Sep–{sf['end']} 2026, % of normal<br>CHIRPS / ERA5</th>"
             f"<th>FEWS NET highest phase<br>{fews_win}</th></tr>")
-    def skill(x: float) -> str:
-        return f"<td class='num' style='color:#9aa3ad'>{x:.2f} (low)</td>" if x < SEAS5_T["r_mod"] else f"<td class='num'>{x:.2f}</td>"
+    def fc(x: pd.Series) -> str:
+        """Return period and skill; below the skill threshold the return period is withheld, as on the maps."""
+        if x.r < SEAS5_T["r_mod"]:
+            return f"<td class='num' style='color:#9aa3ad'>low skill</td><td class='num' style='color:#9aa3ad'>{x.r:.2f}</td>"
+        return f"<td class='num'>{_fmt_rp(x)}</td><td class='num'>{x.r:.2f}</td>"
     rows = []
     for u in units:
         r, e, p, la = t.loc[u], en.loc[u], parts[u], late.loc[u]
         cls = ' class="hl"' if u in GROUPS or u == "AO" else ""
         early = bool(sf["early"].get(u, False))
         so = f"{'—' if early else format(sf['share'][u], '.0f') + '%'} / {sf['era_share'][u]:.0f}%"
-        rows.append(f"<tr{cls}><td>{html.escape(unit_name(u))}</td><td class='num'>{_fmt_rp(r)}</td>" + skill(r.r)
-                    + f"<td class='num'>{_fmt_rp(la)}</td>" + skill(la.r)
+        rows.append(f"<tr{cls}><td>{html.escape(unit_name(u))}</td>" + fc(r) + fc(la)
                     + f"<td class='num'>{p['z']:+.1f} / {p['enso']:+.1f} ({p['r_oni']:+.2f})</td>"
                     f"<td class='num'>{e.nino_dry:.0f} / {e.nino_wet:.0f} of {e.n_nino:.0f}</td><td class='num'>{e.r:+.2f}</td>"
                     f"<td class='num'>{sf['last_share'][u]:.0f}%</td>"
@@ -1354,7 +1358,7 @@ section h3{font-size:16px;line-height:1.4}
 details{margin:24px 0}details summary{cursor:pointer;font-weight:600}
 details li{font-size:13.5px;margin:0 0 8px;max-width:90ch}
 .wrap{max-width:1120px}
-table.skill td{white-space:nowrap}table.skill th{font-size:11.5px;vertical-align:bottom}
+table.skill td{white-space:nowrap}table.skill td:first-child{white-space:normal;min-width:120px}table.skill th{font-size:11.5px;vertical-align:bottom}
 table.lit td{font-size:13px;vertical-align:top}table.lit th{font-size:11.5px}table.lit td:first-child{white-space:nowrap}
 """
 
@@ -1539,11 +1543,17 @@ def analyse(spec: dict) -> tuple[dict, dict]:
     if set(clim.nlargest(3).index) != {1, 2, 3} or clim[lm].idxmax() != 3:
         raise ValueError(f"{sk}: January to March are no longer the wettest months: reword the outlook note")
     v |= dict(late_share=f"{100 * clim[lm].sum() / clim.sum():.0f}", late_mar=f"{100 * clim[3] / clim[lm].sum():.0f}")
-    # in how many of the past forecasts and this one was any rainy-season window at least as dry as the late one is now
+    # past forecasts in which at least one rainy-season window ranked driest or second driest, as the late window does now
     fw = {w: _skill_stats(*_seas5_pairs(im, WINDOWS[w])[sk])["f"] for w in WINDOWS if rainy.loc[sk, w]}
-    rk = pd.DataFrame({w: x.set_axis(x.index + NOW - x.index.max()) for w, x in fw.items()}).dropna().rank()
-    v |= dict(any_dry=int((rk.min(axis=1) <= rk.loc[NOW, LATE]).sum()), n_fc=len(rk), late_iss=rp_txt(
-        _skill_stats(*_seas5_pairs(im - 1, lm)[sk])["rp_dry"]))
+    fw = pd.DataFrame({w: x.set_axis(x.index + NOW - x.index.max()) for w, x in fw.items()}).dropna()      # by issuance year
+    before = _skill_stats(*_seas5_pairs(im - 1, lm)[sk])
+    if fw.rank().loc[NOW, LATE] != 2 or len(fw.columns) != 4 or before["rp_dry"] != before["n"] + 1:
+        raise ValueError(f"{sk}: {win_label(LATE)} no longer ranks second driest, or the forecast before it driest: reword the outlook note")
+    v |= dict(any_dry=int((fw.drop(NOW).rank().min(axis=1) <= 2).sum()), late_iss_r=f"{before['r']:.2f}",
+              late_iss_month=pd.Timestamp(2000, im - 1, 1).strftime("%B"),
+              mar_rp=rp_txt(_skill_stats(*_seas5_pairs(im, [3])[sk])["rp_dry"]))
+    if {u for u in provinces().pcode if tab[LATE].loc[u, "r"] >= SEAS5_T["r_mod"]} != set(south):
+        raise ValueError(f"{win_label(LATE)} no longer has skill in the four southern provinces only: reword the table note")
     v |= dict(so_south=f"{sf['share'][sk]:.0f}", so_south_rp=rp_txt(sf['rp'][sk]), era_south=f"{sf['era_share'][sk]:.0f}",
               era_last10=f"{sf['era_last10'][sk]:.0f}", nov_ch=f"{nov[0]:.0f}", nov_era=f"{nov[1]:.0f}",
               era_south_rp=rp_txt(sf['era_rp'][sk]), share_by_now=f"{100 * clim[list(range(9, im))].sum() / clim.sum():.0f}",
