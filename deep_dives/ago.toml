@@ -10,8 +10,8 @@ record_group = "south"       # group shown in the season-by-season record
 
 notes = [
   "<b>Seasons and phases.</b> The season is November–March: it brings {share_season}% of the south's rain in a normal year. Seasons are labelled by the year they start and classed by the Sep–Nov ONI (NOAA CPC) of that year: El Niño ≥ +0.5 °C, strong ≥ +1.5 °C ({strong_years}), La Niña ≤ −0.5 °C.",
-  "<b>Forecast.</b> ECMWF SEAS5 ensemble mean by province (team admin-1 statistics), {issued} issuance, computed as in the team's seas5-skill viewer. November is observed (ERA5); each forecast month is scaled to ERA5 before the months are averaged. Then log-transformed and detrended; rank among the {n_hind} past {issue_month} forecasts of the same season ({hind_years}), each built the same way; return period (n + 1) / rank; skill = correlation with ERA5. Groups are area-weighted means of their provinces. The December 2026 forecast and October–November 2026 ERA5 were read from the same rasters the team statistics are made from.",
-  "<b>Rain.</b> CHIRPS v3 final (satellite and gauges) at 0.5°, area-weighted by province, and ERA5, both to November 2026. Normals are 1991–2020.",
+  "<b>Forecast.</b> ECMWF SEAS5 ensemble mean by province (team admin-1 statistics), {issued} issuance, computed as in the team's seas5-skill viewer. November is observed (ERA5); each forecast month is scaled to ERA5 before the months are averaged. Then log-transformed and detrended; rank among the {n_hind} past {issue_month} forecasts of the same season ({hind_years}), each built the same way; return period (n + 1) / rank; skill = correlation with ERA5. Groups are area-weighted means of their provinces.{cog_note}",
+  "<b>Rain.</b> CHIRPS v3 final (satellite and gauges) at 0.5°, area-weighted by province, and ERA5, both to November 2026. Normals are 1991–2020; return periods and ranks for this season are detrended.",
   "<b>Vegetation.</b> JRC ASAP zFPARc: cumulative anomaly of the light absorbed by crops through the growing cycle (MODIS), GAUL admin-1, last dekad of April. JRC's service is closed until 4 January 2027, so this season's values are not shown.",
   "<b>Food security.</b> FEWS NET classification via the team's mirror, population estimates from the FEWS NET Data Warehouse (national ranges). IPC: the team's mirror of the IPC API. CERF: allocations coded Drought in OneGMS, as of 2 November 2026.",
 ]
@@ -39,7 +39,7 @@ evidence = "moderate"
 
 [assessment]
 evidence = "moderate"
-one_line = "2026/27: the south's November–March season stands at about 1 in 3.5 dry (November observed, the rest from SEAS5's December forecast), down from 1 in 46 in the October forecast. December to February is forecast near normal in the south; March and April are forecast dry. The north and centre are forecast wet."
+one_line = "2026/27: the outlook for the south's November–March season is about 1 in 3 on the dry side (November observed, the rest from SEAS5's December forecast). In October it was drier than all 45 past October forecasts. December to February is forecast near normal in the south; March and April are forecast dry. The north and centre are forecast wet."
 
 [page]
 title = "Angola: the 2026/27 rainy season and El Niño"
@@ -47,14 +47,14 @@ sub = "How dry the season is forecast to be, rain so far, how much of it is El N
 dateline = "SEAS5 issued {issued} · rain to {so_end} 2026 (CHIRPS and ERA5) · ONI {oni_seas} 2026 {oni_now} °C · FEWS NET {fews_round}"
 
 [[tiles]]
-big = "1 in {hl_rp}"
-text = "The south's Nov–Mar season on the dry side: November as observed (ERA5), {rest_lbl} from SEAS5's {issued} forecast, ranked among the same for {hind_years} (skill r = {hl_r}). It was 1 in {rp_iss10} in the October forecast and 1 in {rp_iss11} in November's."
+big = "About 1 in 3"
+text = "Outlook for the south's Nov–Mar rain, dry side: November observed, {rest_lbl} from SEAS5's {issued} forecast, ranked among the same for {hind_years} (r = {hl_r}). It ranks the outlook, not the rain to come. 1 in {hl_rp} with ERA5's November, 1 in {hl_rp_ch} with CHIRPS's. The October forecast was 1 in {rp_iss10}, the most the record can show; November's was 1 in {rp_iss11}."
 [[tiles]]
 big = "1 in {so_south_rp} to 1 in {era_south_rp}"
-text = "Rain in the south from 1 September to {so_end}, on the dry side: {so_south}% of normal in CHIRPS, {era_south}% in ERA5. Only about {share_by_now}% of the year's rain normally falls by then."
+text = "Rain in the south from 1 September to {so_end}, dry side: {so_south}% of normal in CHIRPS, {era_south}% in ERA5. About {share_by_now}% of the year's rain normally falls by then."
 [[tiles]]
-big = "1 in {fma_rp}"
-text = "SEAS5's {issued} forecast of Feb–Apr rain in the south, on the dry side: the driest part of the outlook (skill r = {fma_r})."
+big = "1 in {late_rp}"
+text = "SEAS5's {issued} forecast of {late_lbl} rain in the south, dry side: the driest three months of the outlook (r = {late_r})."
 [[tiles]]
 big = "{n_cerf_nino} of {n_cerf}"
 text = "CERF drought allocations to Angola responded to El Niño seasons ({n_cerf_nino_seasons} seasons); {n_cerf_nina} to La Niña seasons ({n_cerf_nina_seasons})"
@@ -63,17 +63,17 @@ big = "{fews_peak}"
 text = "people in Phase 3+ at the peak ({fews_peak_win}), FEWS NET estimate of {fews_peak_round}"
 
 [[sections]]
-part = "1. The season as it stands"
+part = "1. The outlook for the season"
 id = "forecast"
 fig = "forecast"
-head = "SEAS5, {issued}: the south's Nov–Mar season is at 1 in {hl_rp} dry; the north and centre are forecast wet"
+head = "SEAS5, {issued}: the south's Nov–Mar outlook is about 1 in 3 on the dry side; the north and centre are forecast wet"
 note = "Rains start in October–November in the south; about {share_season}% of the year's rain falls in Nov–Mar. Driest third: {dry_names}; the driest is {top_dry} (1 in {top_dry_rp}). Wettest 10%: {wet_names}, and Angola as a whole. {rest_lbl} alone, without the observed November, is 1 in {rest_rp} in the south (r = {rest_r}). Return periods rank the forecast among past forecasts, not the rain to come; the most a {n_hind}-year record can show is 1 in {rp_cap}."
 
 [[sections]]
 id = "months"
 fig = "months"
 head = "In the south, December to February is forecast near normal; the dry forecast is for March and April"
-note = "March is at the {mar_pct} percentile of past forecasts and April at the {apr_pct}. These months are three and four months ahead of the forecast."
+note = "South: March is at the {mar_pct} percentile of past forecasts (r = {mar_r}) and April at the {apr_pct} (r = {apr_r}, low skill). They are three and four months after the forecast was issued."
 
 [[sections]]
 id = "table"
@@ -86,7 +86,7 @@ part = "2. Rain so far"
 id = "now"
 fig = "now"
 head = "South: rain since 1 September is {so_south}% of normal in CHIRPS and {era_south}% in ERA5"
-note = "The two datasets disagree on how dry November was in the south. {early_names} is left out in CHIRPS: under 40 mm normally falls there by the end of November. Below 75% of normal in CHIRPS: {so_low}. Last season ({last_season}) the south had {last_south}% of normal Nov–Mar rain; it was the driest on record in {last_driest}."
+note = "The two datasets disagree on November in the south: {nov_ch}% of normal in CHIRPS, {nov_era}% in ERA5. ERA5 has become drier over the record: its last ten years averaged {era_last10}% of the same normal, so the return periods are detrended. {early_names} is left out in CHIRPS: under 40 mm normally falls there by the end of November. Below 75% of normal in CHIRPS: {so_low}. Last season ({last_season}) the south had {last_south}% of normal Nov–Mar rain; it was the driest on record in {last_driest}."
 
 [[sections]]
 part = "3. How much of it is El Niño"
@@ -99,7 +99,7 @@ note = "Nov–Mar rain correlates with the ONI at −0.25 or below only in {en_r
 id = "strong"
 fig = "strong"
 head = "SEAS5's past {issue_month} forecasts for the south are not clearly tied to El Niño, except in Cuando Cubango"
-note = "Correlation of the past forecasts with the Sep–Nov ONI: south {hl_r_oni}; Cuando Cubango {cc_r_oni}. This year's ONI ({oni_fit} °C) is above every year in the record, so the El Niño bars on the right are an extrapolation. Of the {n_strong} strong El Niño seasons, {strong_out_dry} brought a driest-third Nov–Mar to the south ({strong_out_dry_years}). ENSO goes with about {hl_r2}% of the year-to-year variation in the south's Nov–Mar rain (r = {hl_en_r})."
+note = "Correlation of the past {rest_lbl} forecasts with the Sep–Nov ONI: south {hl_r_oni}; Cuando Cubango {cc_r_oni}. This year's ONI ({oni_fit} °C) is above every year in the record, so the El Niño bars on the right are an extrapolation. Of the {n_strong} strong El Niño seasons, {strong_out_dry} brought a driest-third {rest_lbl} to the south ({strong_out_dry_years}). ENSO goes with about {hl_r2}% of the year-to-year variation in the south's Nov–Mar rain (r = {hl_en_r})."
 
 [[sections]]
 id = "record"
